@@ -1,0 +1,4 @@
+<div class="space-y-5">
+    <div><p class="text-xs font-black uppercase tracking-wider text-[#1B5E20]">{{ __('Feeding task') }}</p><h2 class="mt-1 text-2xl font-black">{{ app()->isLocale('ar') && $occurrence->food?->name_ar ? $occurrence->food->name_ar : ($occurrence->food?->name ?? $occurrence->item?->food_name) }}</h2><p class="mt-1 text-sm text-slate-500">{{ $occurrence->scheduled_for->translatedFormat('M j, Y') }} · {{ __($occurrence->status === 'completed' ? 'Completed' : 'Pending') }}</p></div>
+    <div class="rounded-2xl bg-[#E8F5E9] p-4 text-sm text-[#1B5E20]"><p><b>{{ __('Program:') }}</b> {{ $occurrence->program->name }}</p><p class="mt-1"><b>{{ __('Birds:') }}</b> {{ $occurrence->birds->pluck('name')->filter()->join(', ') ?: __('None') }}</p><p class="mt-1"><b>{{ __('Cages:') }}</b> {{ $occurrence->cages->pluck('name')->join(', ') ?: __('None') }}</p></div>
+</div>

@@ -1,0 +1,1 @@
+@foreach($rows as [$label, $value])<div class="rounded-2xl bg-[#E8F5E9]/60 p-4"><p class="text-xs font-bold text-slate-500">{{ __($label) }}</p><p class="mt-1 font-black">{{ $value }}</p></div>@endforeach

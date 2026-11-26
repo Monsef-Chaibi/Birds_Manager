@@ -1,0 +1,119 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+@theme {
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+}
+
+:root {
+    --bm-primary: #66BB6A;
+    --bm-dark: #1B5E20;
+    --bm-light: #A5D6A7;
+    --bm-bg: #E8F5E9;
+}
+
+.bm-filter-panel {
+    border: 1px solid var(--bm-light);
+    box-shadow: 0 18px 45px rgb(27 94 32 / 12%);
+}
+
+.bm-control {
+    border-color: #d7ded8;
+    background: #f8fbf8;
+    transition: border-color .2s, box-shadow .2s, background-color .2s;
+}
+
+.bm-control:focus {
+    border-color: var(--bm-primary);
+    box-shadow: 0 0 0 3px rgb(102 187 106 / 18%);
+    outline: none;
+}
+
+.bm-button-primary {
+    background: var(--bm-primary);
+    color: white;
+}
+
+.bm-button-primary:hover {
+    background: var(--bm-dark);
+}
+
+.bm-button-outline {
+    border: 1px solid var(--bm-light);
+    color: var(--bm-dark);
+}
+
+.bm-button-outline:hover,
+.bm-chip {
+    background: var(--bm-bg);
+}
+
+.bm-calendar .fc {
+    --fc-border-color: #e4eee5;
+    --fc-button-bg-color: var(--bm-primary);
+    --fc-button-border-color: var(--bm-primary);
+    --fc-button-hover-bg-color: var(--bm-dark);
+    --fc-button-hover-border-color: var(--bm-dark);
+    --fc-today-bg-color: var(--bm-bg);
+    --fc-neutral-bg-color: #f8fbf8;
+    color: #263328;
+}
+
+.bm-calendar .fc .fc-toolbar {
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.bm-calendar .fc .fc-toolbar-title {
+    color: var(--bm-dark);
+    font-size: 1.2rem;
+    font-weight: 800;
+}
+
+.bm-calendar .fc .fc-button {
+    border-radius: .75rem;
+    box-shadow: none;
+    font-weight: 700;
+    padding: .55rem .8rem;
+}
+
+.bm-calendar .fc .fc-button-group {
+    gap: .35rem;
+}
+
+.bm-calendar .fc .fc-button-group > .fc-button {
+    border-radius: .75rem;
+}
+
+.bm-calendar .fc .fc-daygrid-day-number {
+    padding: .65rem;
+    color: #657367;
+    font-weight: 700;
+}
+
+.bm-calendar .fc .fc-day-today .fc-daygrid-day-number {
+    display: inline-grid;
+    min-width: 2rem;
+    place-items: center;
+    margin: .25rem;
+    border-radius: 999px;
+    background: var(--bm-primary);
+    color: white;
+}
+
+.bm-calendar .fc .fc-event {
+    border: 0;
+    border-radius: .55rem;
+    margin: .2rem .3rem;
+    padding: .25rem .4rem;
+    background: var(--bm-bg);
+    color: var(--bm-dark);
+    font-weight: 700;
+}
+
+.bm-calendar .fc .fc-event:hover {
+    background: var(--bm-light);
+}
