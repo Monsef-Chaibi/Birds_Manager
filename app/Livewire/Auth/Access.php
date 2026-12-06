@@ -32,12 +32,10 @@ class Access extends Component
             'email' => ['required', 'email', 'max:255'],
         ]);
 
-        $browserToken = $tokens->restorationIsSuppressed(request())
-            ? null
-            : $tokens->findValidForEmail(
-                request()->cookie($tokens->cookieName()),
-                $this->email,
-            );
+        $browserToken = $tokens->findValidForEmail(
+            request()->cookie($tokens->cookieName()),
+            $this->email,
+        );
 
         if ($browserToken !== null) {
             Auth::login($browserToken->user);

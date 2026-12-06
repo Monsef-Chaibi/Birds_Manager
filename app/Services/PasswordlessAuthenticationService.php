@@ -8,10 +8,12 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class PasswordlessAuthenticationService
 {
@@ -50,7 +52,17 @@ class PasswordlessAuthenticationService
             ],
         );
 
-        Mail::to($email)->send(new EmailVerificationCode($code));
+        try {
+            Mail::to($email)->send(new EmailVerificationCode($code));
+        } catch (Throwable $exception) {
+            Log::error('Passwordless verification email delivery failed.', [
+                'exception_type' => $exception::class,
+            ]);
+
+            throw ValidationException::withMessages([
+                'email' => __('We could not send the verification code. Please try again later.'),
+            ]);
+        }
     }
 
     public function verifyCode(string $email, string $code): User

@@ -18,6 +18,7 @@ use App\Services\PasswordlessAuthenticationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -66,7 +67,7 @@ class PasswordlessAuthenticationTest extends TestCase
         $this->assertModelExists(BrowserToken::query()->where('token_hash', hash('sha256', $token))->firstOrFail());
     }
 
-    public function test_logout_suppression_prevents_trusted_login_on_the_access_page(): void
+    public function test_logout_suppression_allows_explicit_trusted_login_without_otp(): void
     {
         Mail::fake();
         $user = User::factory()->create(['email' => 'keeper@example.com']);
@@ -79,10 +80,10 @@ class PasswordlessAuthenticationTest extends TestCase
         ])->test(Access::class)
             ->set('email', 'keeper@example.com')
             ->call('sendCode')
-            ->assertRedirect(route('verify'));
+            ->assertRedirect(route('dashboard'));
 
-        $this->assertGuest();
-        Mail::assertSent(EmailVerificationCode::class, 1);
+        $this->assertAuthenticatedAs($user);
+        Mail::assertSent(EmailVerificationCode::class, 0);
     }
 
     public function test_another_browser_without_the_trusted_cookie_still_requires_an_otp(): void
@@ -185,6 +186,30 @@ class PasswordlessAuthenticationTest extends TestCase
         }
 
         Mail::assertSent(EmailVerificationCode::class, 5);
+    }
+
+    public function test_smtp_failures_are_reported_without_logging_sensitive_transport_details(): void
+    {
+        Mail::shouldReceive('to')
+            ->once()
+            ->with('keeper@example.com')
+            ->andThrow(new \RuntimeException('SMTP password and OTP must not be logged.'));
+        Log::shouldReceive('error')
+            ->once()
+            ->with('Passwordless verification email delivery failed.', [
+                'exception_type' => \RuntimeException::class,
+            ]);
+
+        try {
+            app(PasswordlessAuthenticationService::class)->sendCode('keeper@example.com', request());
+            $this->fail('A failed SMTP request should remain an explicit validation error.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('email', $exception->errors());
+            $this->assertSame(
+                'We could not send the verification code. Please try again later.',
+                $exception->errors()['email'][0],
+            );
+        }
     }
 
     public function test_resending_after_the_cooldown_invalidates_the_previous_code(): void
@@ -311,8 +336,9 @@ class PasswordlessAuthenticationTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_logout_revokes_the_current_token_and_suppresses_automatic_restore(): void
+    public function test_logout_preserves_the_current_token_and_suppresses_automatic_restore(): void
     {
+        Mail::fake();
         $user = User::factory()->create();
         $tokens = app(BrowserTokenService::class);
         $currentToken = $tokens->issue($user, 'Current browser');
@@ -331,9 +357,10 @@ class PasswordlessAuthenticationTest extends TestCase
         $this->post(route('logout'))
             ->assertRedirect(route('access'))
             ->assertCookie($tokens->logoutSuppressionCookieName(), '1')
-            ->assertCookieExpired($tokens->cookieName());
+            ->assertCookie($tokens->cookieName(), $currentToken)
+            ->assertCookieNotExpired($tokens->cookieName());
 
-        $this->assertModelMissing($currentRecord);
+        $this->assertModelExists($currentRecord);
         $this->assertModelExists($otherRecord);
         $this->assertGuest();
 
@@ -344,6 +371,18 @@ class PasswordlessAuthenticationTest extends TestCase
             ->assertRedirect(route('access'));
 
         $this->assertGuest();
+
+        Livewire::withCookies([
+            $tokens->cookieName() => $currentToken,
+            $tokens->logoutSuppressionCookieName() => '1',
+        ])->test(Access::class)
+            ->set('email', $user->email)
+            ->call('sendCode')
+            ->assertRedirect(route('dashboard'));
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertModelExists($currentRecord);
+        Mail::assertSent(EmailVerificationCode::class, 0);
     }
 
     public function test_expired_trusted_token_falls_back_to_otp(): void
