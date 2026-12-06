@@ -3,9 +3,9 @@
     <div class="mx-auto max-w-4xl">
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
-                <p class="text-sm font-bold text-emerald-700">{{ $egg->species }} · {{ $egg->cage->name }}</p>
+                <p class="text-sm font-bold text-emerald-700">{{ __($egg->species) }} · {{ $egg->cage->name }}</p>
                 <h2 class="mt-1 text-3xl font-black">{{ $egg->egg_number }}</h2>
-                <p class="mt-2 text-sm text-slate-500">{{ __('Laid') }} {{ $egg->laying_date->translatedFormat('M j, Y') }} · {{ __('Incubation started') }} {{ $egg->incubation_start_date->translatedFormat('M j, Y') }}</p>
+                <p class="mt-2 text-sm text-slate-500">{{ __('Laid') }} {{ $egg->laying_date->translatedFormat(app()->isLocale('ar') ? 'j F Y' : 'M j, Y') }} · {{ __('Incubation started') }} {{ $egg->incubation_start_date->translatedFormat(app()->isLocale('ar') ? 'j F Y' : 'M j, Y') }}</p>
             </div>
             <div class="flex flex-wrap gap-2">
                 <span class="rounded-full bg-blue-100 px-3 py-1.5 text-sm font-bold text-blue-700">{{ __($egg->status) }}</span>
@@ -29,11 +29,11 @@
             <section class="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-100 dark:bg-[#1B5E20] dark:ring-slate-800">
                 <h3 class="font-black">{{ __('Expected hatch dates') }} <span class="text-xs font-normal text-slate-500">· {{ __('estimates') }}</span></h3>
                 <dl class="mt-4 space-y-3 text-sm">
-                    <div class="flex justify-between gap-3"><dt class="text-slate-500">{{ __('Earliest') }}</dt><dd class="font-bold">{{ $egg->minimum_hatch_date->translatedFormat('M j, Y') }}</dd></div>
-                    <div class="flex justify-between gap-3"><dt class="text-slate-500">{{ __('Estimated') }}</dt><dd class="font-bold text-emerald-700">{{ $egg->estimated_hatch_date->translatedFormat('M j, Y') }}</dd></div>
-                    <div class="flex justify-between gap-3"><dt class="text-slate-500">{{ __('Latest') }}</dt><dd class="font-bold">{{ $egg->maximum_hatch_date->translatedFormat('M j, Y') }}</dd></div>
+                    <div class="flex justify-between gap-3"><dt class="text-slate-500">{{ __('Earliest') }}</dt><dd class="font-bold">{{ $egg->minimum_hatch_date->translatedFormat(app()->isLocale('ar') ? 'j F Y' : 'M j, Y') }}</dd></div>
+                    <div class="flex justify-between gap-3"><dt class="text-slate-500">{{ __('Estimated') }}</dt><dd class="font-bold text-emerald-700">{{ $egg->estimated_hatch_date->translatedFormat(app()->isLocale('ar') ? 'j F Y' : 'M j, Y') }}</dd></div>
+                    <div class="flex justify-between gap-3"><dt class="text-slate-500">{{ __('Latest') }}</dt><dd class="font-bold">{{ $egg->maximum_hatch_date->translatedFormat(app()->isLocale('ar') ? 'j F Y' : 'M j, Y') }}</dd></div>
                     @if ($egg->hatched_at)
-                        <div class="flex justify-between gap-3"><dt class="text-slate-500">{{ __('Actual hatch date') }}</dt><dd class="font-bold">{{ $egg->hatched_at->translatedFormat('M j, Y') }}</dd></div>
+                        <div class="flex justify-between gap-3"><dt class="text-slate-500">{{ __('Actual hatch date') }}</dt><dd class="font-bold">{{ $egg->hatched_at->translatedFormat(app()->isLocale('ar') ? 'j F Y' : 'M j, Y') }}</dd></div>
                     @endif
                 </dl>
             </section>

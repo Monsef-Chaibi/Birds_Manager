@@ -6,63 +6,67 @@
         $currentBirds = $cage->currentBirds;
         $details = [
             ['Cage number', $cage->name],
-            ['Type', $cage->type ?: '—'],
+            ['Type', __($cage->type ?: '—')],
             ['Capacity', $cage->capacity],
             ['Location', $cage->location ?: '—'],
             ['Assigned birds', $currentBirds->count()],
-            ['Created', $cage->created_at->translatedFormat('M j, Y')],
+            ['Created', $cage->created_at->translatedFormat(app()->isLocale('ar') ? 'j F Y' : 'M j, Y')],
         ];
     @endphp
 
     <div class="mx-auto max-w-6xl space-y-6">
-        <section class="relative isolate overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#1B5E20] via-[#2E7D32] to-[#66BB6A] p-6 text-white shadow-xl shadow-green-950/10 sm:p-8">
+        <section class="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-[#1B5E20] via-[#2E7D32] to-[#66BB6A] p-4 text-white shadow-xl shadow-green-950/10 sm:rounded-[2rem] sm:p-8">
             <div aria-hidden="true" class="pointer-events-none absolute -end-10 -top-20 h-64 w-64 rounded-full border border-white/10"></div>
-            <div class="relative grid gap-8 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
-                <div>
-                    <span class="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-black uppercase tracking-[.16em] text-green-50">
+            <div class="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-5 md:grid-cols-[minmax(0,1fr)_auto] md:gap-x-8">
+                <div class="min-w-0">
+                    <span class="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-[.16em] text-green-50 sm:px-3 sm:py-1.5 sm:text-xs">
                         <i data-lucide="warehouse" class="h-4 w-4"></i>
                         {{ __('Scanned profile') }}
                     </span>
-                    <h2 class="mt-4 text-3xl font-black tracking-tight sm:text-4xl">{{ $cage->name }}</h2>
-                    <p class="mt-2 text-sm text-green-50/90 sm:text-base">
-                        {{ $cage->type ?: __('Cage') }} · {{ __('Capacity') }}: {{ $cage->capacity }}
+                    <h2 class="mt-3 break-words text-2xl font-black tracking-tight sm:mt-4 sm:text-4xl">{{ $cage->name }}</h2>
+                    <p class="mt-2 text-xs leading-relaxed text-green-50/90 sm:text-base">
+                        {{ __($cage->type ?: 'Cage') }} · {{ __('Capacity') }}: {{ $cage->capacity }}
                     </p>
-                    <div class="mt-4 flex flex-wrap gap-2">
-                        <span class="rounded-full bg-white/15 px-3 py-1 text-xs font-bold">{{ __('Assigned birds') }}: {{ $currentBirds->count() }}</span>
+                    <div class="mt-3 flex flex-wrap gap-1.5 sm:mt-4 sm:gap-2">
+                        <span class="rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-bold sm:px-3 sm:text-xs">{{ __('Assigned birds') }}: {{ $currentBirds->count() }}</span>
                         @if ($cage->location)
-                            <span class="rounded-full bg-white/15 px-3 py-1 text-xs font-bold">{{ $cage->location }}</span>
+                            <span class="max-w-full break-words rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-bold sm:px-3 sm:text-xs">{{ $cage->location }}</span>
                         @endif
-                    </div>
-
-                    <div class="mt-6 flex flex-wrap gap-2">
-                        <a href="{{ route('cages.edit', $cage) }}"
-                            data-modal-url="{{ route('cages.edit', [$cage, 'modal' => 1, 'lock_relationships' => 1]) }}"
-                            data-modal-title="{{ __('Edit') }} {{ $cage->name }}"
-                            class="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-[#1B5E20] shadow-sm transition hover:bg-[#E8F5E9]">
-                            <i data-lucide="pencil" class="h-4 w-4"></i>{{ __('Edit') }}
-                        </a>
-                        <a href="{{ route('notes.create', ['cage_id' => $cage->id]) }}"
-                            data-modal-url="{{ route('notes.create', ['modal' => 1, 'lock_relationships' => 1, 'lock_bird' => 1, 'lock_cage' => 1, 'bird_id' => $currentBirds->count() === 1 ? $currentBirds->first()->id : null, 'cage_id' => $cage->id]) }}"
-                            data-modal-title="{{ __('Add Note') }}"
-                            class="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/20">
-                            <i data-lucide="notebook-pen" class="h-4 w-4"></i>{{ __('Add Note') }}
-                        </a>
-                        <a href="{{ route('activities.create', ['cage_id' => $cage->id]) }}"
-                            data-modal-url="{{ route('activities.create', ['modal' => 1, 'lock_relationships' => 1, 'lock_bird' => 1, 'lock_cage' => 1, 'bird_ids' => $currentBirds->pluck('id')->all(), 'cage_ids' => [$cage->id]]) }}"
-                            data-modal-title="{{ __('Add Activity') }}"
-                            class="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/20">
-                            <i data-lucide="calendar-plus" class="h-4 w-4"></i>{{ __('Add Activity') }}
-                        </a>
-                        <button type="button" x-on:click="$dispatch('open-profile-feeding-program-modal')"
-                            class="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/20">
-                            <i data-lucide="utensils" class="h-4 w-4"></i>{{ __('Add Feeding Program') }}
-                        </button>
                     </div>
                 </div>
 
-                <div class="mx-auto rounded-3xl bg-white p-3 shadow-xl md:mx-0">
+                <div class="justify-self-end rounded-2xl bg-white p-1.5 shadow-xl sm:rounded-3xl sm:p-2 md:col-start-2 md:row-span-2 md:row-start-1 md:p-3">
                     <img src="{{ $qrImage }}" alt="{{ __('QR code for :name', ['name' => $cage->name]) }}"
-                        class="h-40 w-40 rounded-2xl sm:h-48 sm:w-48">
+                        class="h-24 w-24 rounded-xl sm:h-32 sm:w-32 sm:rounded-2xl md:h-48 md:w-48">
+                </div>
+
+                <div class="col-span-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap md:col-span-1 md:col-start-1 md:row-start-2">
+                    <a href="{{ route('cages.edit', $cage) }}"
+                        data-modal-url="{{ route('cages.edit', [$cage, 'modal' => 1, 'lock_relationships' => 1]) }}"
+                        data-modal-title="{{ __('Edit') }} {{ $cage->name }}"
+                        class="inline-flex min-w-0 items-center justify-center gap-1.5 rounded-xl bg-white px-2.5 py-3 text-center text-xs font-bold leading-tight text-[#1B5E20] shadow-sm transition hover:bg-[#E8F5E9] sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm">
+                        <i data-lucide="pencil" class="h-4 w-4 shrink-0"></i>{{ __('Edit') }}
+                    </a>
+                    <a href="{{ route('eggs.create', ['cage_id' => $cage->id]) }}"
+                        class="inline-flex min-w-0 items-center justify-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-2.5 py-3 text-center text-xs font-bold leading-tight text-white transition hover:bg-white/20 sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm">
+                        <i data-lucide="egg" class="h-4 w-4 shrink-0"></i>{{ __('Add Egg') }}
+                    </a>
+                    <a href="{{ route('notes.create', ['cage_id' => $cage->id]) }}"
+                        data-modal-url="{{ route('notes.create', ['modal' => 1, 'lock_relationships' => 1, 'lock_bird' => 1, 'lock_cage' => 1, 'bird_id' => $currentBirds->count() === 1 ? $currentBirds->first()->id : null, 'cage_id' => $cage->id]) }}"
+                        data-modal-title="{{ __('Add Note') }}"
+                        class="inline-flex min-w-0 items-center justify-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-2.5 py-3 text-center text-xs font-bold leading-tight text-white transition hover:bg-white/20 sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm">
+                        <i data-lucide="notebook-pen" class="h-4 w-4 shrink-0"></i>{{ __('Add Note') }}
+                    </a>
+                    <a href="{{ route('activities.create', ['cage_id' => $cage->id]) }}"
+                        data-modal-url="{{ route('activities.create', ['modal' => 1, 'lock_relationships' => 1, 'lock_bird' => 1, 'lock_cage' => 1, 'bird_ids' => $currentBirds->pluck('id')->all(), 'cage_ids' => [$cage->id]]) }}"
+                        data-modal-title="{{ __('Add Activity') }}"
+                        class="inline-flex min-w-0 items-center justify-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-2.5 py-3 text-center text-xs font-bold leading-tight text-white transition hover:bg-white/20 sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm">
+                        <i data-lucide="calendar-plus" class="h-4 w-4 shrink-0"></i>{{ __('Add Activity') }}
+                    </a>
+                    <button type="button" x-on:click="$dispatch('open-profile-feeding-program-modal')"
+                        class="inline-flex min-w-0 items-center justify-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-2.5 py-3 text-center text-xs font-bold leading-tight text-white transition hover:bg-white/20 sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm">
+                        <i data-lucide="utensils" class="h-4 w-4 shrink-0"></i>{{ __('Add Feeding Program') }}
+                    </button>
                 </div>
             </div>
         </section>
@@ -93,7 +97,7 @@
                         class="rounded-2xl bg-[#E8F5E9]/60 p-4 transition hover:bg-[#E8F5E9] dark:bg-slate-800 dark:hover:bg-slate-700">
                         <p class="font-bold text-slate-900 dark:text-white">{{ $bird->name ?: __('Unnamed bird') }}</p>
                         <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                            {{ $bird->species }}@if ($bird->ring_number) · {{ $bird->ring_number }}@endif
+                            {{ __($bird->species) }}@if ($bird->ring_number) · {{ $bird->ring_number }}@endif
                         </p>
                     </a>
                 @empty
@@ -112,7 +116,7 @@
                         <article class="rounded-2xl bg-slate-50 p-4 dark:bg-slate-800">
                             <div class="flex flex-wrap items-start justify-between gap-2">
                                 <h4 class="font-bold text-slate-900 dark:text-white">{{ $activity->title }}</h4>
-                                <time class="text-xs text-slate-500 dark:text-slate-400">{{ $activity->starts_at?->translatedFormat('M j, Y') }}</time>
+                                <time class="text-xs text-slate-500 dark:text-slate-400">{{ $activity->starts_at?->translatedFormat(app()->isLocale('ar') ? 'j F Y' : 'M j, Y') }}</time>
                             </div>
                             <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ $activity->description ?: __($activity->type) }}</p>
                         </article>
@@ -131,7 +135,7 @@
                         <article class="rounded-2xl bg-slate-50 p-4 dark:bg-slate-800">
                             <div class="flex flex-wrap items-start justify-between gap-2">
                                 <h5 class="font-bold text-slate-900 dark:text-white">{{ $note->title }}</h5>
-                                <time class="text-xs text-slate-500 dark:text-slate-400">{{ $note->recorded_at->translatedFormat('M j, Y') }}</time>
+                                <time class="text-xs text-slate-500 dark:text-slate-400">{{ $note->recorded_at->translatedFormat(app()->isLocale('ar') ? 'j F Y' : 'M j, Y') }}</time>
                             </div>
                             <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ $note->description }}</p>
                         </article>

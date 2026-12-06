@@ -6,6 +6,7 @@ use App\Models\Bird;
 use App\Models\Cage;
 use App\Services\QrCodeRenderer;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -23,6 +24,8 @@ class QrCodeController extends Controller
     public function scanBird(string $token)
     {
         $bird = Bird::with([
+            'fatherBird:id,name,ring_number,species',
+            'motherBird:id,name,ring_number,species',
             'currentCage.activities' => fn ($query) => $query->latest('starts_at')->limit(10),
             'currentCage.feedingPrograms.items.food',
             'activities' => fn ($query) => $query->latest('starts_at')->limit(10),
@@ -96,6 +99,7 @@ class QrCodeController extends Controller
             'siteName' => config('app.name', 'Bird Manager'),
             'name' => $model->name,
             'ring' => $isBird ? $model->ring_number : null,
+            'birds' => $model instanceof Cage ? $this->cageLabelBirdNames($model) : [],
         ];
     }
 
@@ -114,7 +118,7 @@ class QrCodeController extends Controller
         $size = $request->string('size')->value();
         abort_unless(in_array($size, ['small', 'medium', 'large'], true), 422);
         $birds = Bird::whereIn('id', $this->ids($request->input('birds')))->get();
-        $cages = Cage::whereIn('id', $this->ids($request->input('cages')))->get();
+        $cages = $this->cagesWithQrLabelBirds()->whereIn('id', $this->ids($request->input('cages')))->get();
         abort_if($birds->isEmpty() && $cages->isEmpty(), 422, __('Select at least one bird or cage.'));
         $labels = $birds->map(fn (Bird $bird) => $this->label($bird, $renderer, $size))->values()->all();
         $labels = array_merge($labels, $cages->map(fn (Cage $cage) => $this->label($cage, $renderer, $size))->values()->all());
@@ -136,7 +140,7 @@ class QrCodeController extends Controller
 
         $model = $type === 'bird'
             ? Bird::where('qr_token', $token)->whereNull('qr_revoked_at')->firstOrFail()
-            : Cage::where('qr_token', $token)->whereNull('qr_revoked_at')->firstOrFail();
+            : $this->cagesWithQrLabelBirds()->where('qr_token', $token)->whereNull('qr_revoked_at')->firstOrFail();
 
         return [
             $model->qrUrl(),
@@ -162,6 +166,31 @@ class QrCodeController extends Controller
             'size' => $size,
             'siteName' => config('app.name', 'Bird Manager'),
             'type' => $isBird ? 'bird' : 'cage',
+            'birds' => $model instanceof Cage ? $this->cageLabelBirdNames($model) : [],
         ];
+    }
+
+    private function cagesWithQrLabelBirds(): Builder
+    {
+        return Cage::query()->with([
+            'currentBirds' => fn ($query) => $query->orderByPivot('assigned_at')->orderBy('birds.id'),
+            'breedingPairs' => fn ($query) => $query->whereNull('ended_at')->latest('started_at')->with([
+                'maleBird:id,name,ring_number',
+                'femaleBird:id,name,ring_number',
+            ]),
+        ]);
+    }
+
+    private function cageLabelBirdNames(Cage $cage): array
+    {
+        $breedingPair = $cage->breedingPairs->first();
+        $birds = $breedingPair
+            ? collect([$breedingPair->maleBird, $breedingPair->femaleBird])->filter()
+            : $cage->currentBirds->take(2);
+
+        return $birds
+            ->map(fn (Bird $bird): string => $bird->name ?: ($bird->ring_number ?: __('Unnamed bird')))
+            ->values()
+            ->all();
     }
 }

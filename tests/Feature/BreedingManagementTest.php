@@ -2,15 +2,19 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Eggs\Index as EggsIndex;
 use App\Models\Bird;
 use App\Models\Cage;
 use App\Models\Egg;
 use App\Models\IncubationSetting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\Feature\Concerns\AuthenticatesAsUser;
 use Tests\TestCase;
 
 class BreedingManagementTest extends TestCase
 {
+    use AuthenticatesAsUser;
     use RefreshDatabase;
 
     public function test_bird_creation_links_a_male_father_and_female_mother(): void
@@ -99,6 +103,15 @@ class BreedingManagementTest extends TestCase
             ->assertOk()
             ->assertSee('data-modal-url', false)
             ->assertSee('data-egg-rows', false);
+    }
+
+    public function test_egg_creation_prefills_the_cage_from_a_scanned_cage_profile(): void
+    {
+        $cage = Cage::factory()->create();
+
+        $this->get(route('eggs.create', ['modal' => 1, 'cage_id' => $cage->id]))
+            ->assertOk()
+            ->assertViewHas('initialCageId', $cage->id);
     }
 
     public function test_egg_creation_rejects_parents_not_currently_assigned_to_the_selected_cage(): void
@@ -201,6 +214,10 @@ class BreedingManagementTest extends TestCase
             'notes' => 'First clutch egg',
         ]);
         $response->assertCreated()->assertJsonStructure(['egg', 'rowHtml']);
+
+        $this->assertStringContainsString('Mar 10, 2030', $response->json('rowHtml'));
+        $this->assertStringContainsString('Cage eggs: 1', $response->json('rowHtml'));
+        $this->assertStringContainsString('Pair eggs: 1', $response->json('rowHtml'));
 
         $egg = Egg::with(['fatherBird', 'motherBird'])->firstOrFail();
         $this->assertSame($father->id, $egg->father_bird_id);
@@ -460,6 +477,38 @@ class BreedingManagementTest extends TestCase
         }
     }
 
+    public function test_egg_rows_can_delete_eggs_after_confirmation(): void
+    {
+        $egg = Egg::factory()->create();
+
+        $this->get(route('eggs.index'))
+            ->assertOk()
+            ->assertSee('<table', false)
+            ->assertSee('<thead data-egg-header', false)
+            ->assertSee('<tbody data-egg-rows', false)
+            ->assertSee('<tr id="egg-row-'.$egg->id.'"', false)
+            ->assertSee(route('eggs.destroy', $egg), false)
+            ->assertSee('data-swal-confirm="Delete this egg?"', false)
+            ->assertSee('name="_method" value="DELETE"', false);
+
+        $this->delete(route('eggs.destroy', $egg))
+            ->assertRedirect(route('eggs.index'))
+            ->assertSessionHas('success', __('Egg removed.'));
+
+        $this->assertDatabaseMissing('eggs', ['id' => $egg->id]);
+    }
+
+    public function test_egg_deletion_returns_json_for_json_requests(): void
+    {
+        $egg = Egg::factory()->create();
+
+        $this->deleteJson(route('eggs.destroy', $egg))
+            ->assertOk()
+            ->assertJsonPath('message', __('Egg removed.'));
+
+        $this->assertDatabaseMissing('eggs', ['id' => $egg->id]);
+    }
+
     public function test_calendar_shows_hatching_ranges_and_status_colors(): void
     {
         $approachingEgg = Egg::factory()->create([
@@ -499,15 +548,24 @@ class BreedingManagementTest extends TestCase
             'incubation_start_date' => '2030-04-01',
         ]);
 
-        $this->putJson(route('incubation-settings.update', $setting), [
+        $response = $this->putJson(route('incubation-settings.update', $setting), [
             'minimum_days' => 15,
             'maximum_days' => 17,
         ])->assertOk();
 
+        $response->assertJsonPath('setting.minimum_days', 15)
+            ->assertJsonPath('setting.maximum_days', 17);
         $this->assertDatabaseHas('incubation_settings', [
-            'id' => $setting->id,
+            'species' => 'Canary',
             'minimum_days' => 15,
             'maximum_days' => 17,
+            'user_id' => auth()->id(),
+        ]);
+        $this->assertDatabaseHas('incubation_settings', [
+            'id' => $setting->id,
+            'minimum_days' => 13,
+            'maximum_days' => 14,
+            'user_id' => null,
         ]);
         $egg->refresh();
         $this->assertSame('2030-04-16', $egg->minimum_hatch_date->toDateString());
@@ -551,10 +609,117 @@ class BreedingManagementTest extends TestCase
         ]))->assertOk()
             ->assertSee($matchingEgg->egg_number)
             ->assertSee($bird->name)
+            ->assertSee('wire:model.live.debounce.300ms="search"', false)
             ->assertSee('@focus="search = \'\'; open = true; $event.target.select()"', false)
             ->assertSee('x-cloak x-show="open"', false)
             ->assertSee('absolute inset-x-0 top-full z-30', false)
             ->assertDontSee('EGG-FILTER-OTHER');
+
+        $this->get(route('eggs.index', ['search' => 'Canary']))
+            ->assertOk()
+            ->assertSee($matchingEgg->egg_number)
+            ->assertDontSee('EGG-FILTER-OTHER')
+            ->assertSee('wire:model.live.debounce.300ms="search"', false);
+    }
+
+    public function test_egg_list_filters_with_livewire_without_a_page_reload(): void
+    {
+        $cage = Cage::factory()->create();
+        $otherCage = Cage::factory()->create();
+        $canaryEgg = Egg::factory()->create([
+            'cage_id' => $cage->id,
+            'egg_number' => 'EGG-LIVEWIRE-CANARY',
+            'species' => 'Canary',
+        ]);
+        $finchEgg = Egg::factory()->create([
+            'cage_id' => $otherCage->id,
+            'egg_number' => 'EGG-LIVEWIRE-FINCH',
+            'species' => 'Gouldian Finch',
+        ]);
+
+        Livewire::test(EggsIndex::class)
+            ->assertSee($canaryEgg->egg_number)
+            ->assertSee($finchEgg->egg_number)
+            ->assertSee('wire:model.live="species"', false)
+            ->set('search', 'Canary')
+            ->assertSee($canaryEgg->egg_number)
+            ->assertDontSee($finchEgg->egg_number)
+            ->set('search', '')
+            ->set('cageId', (string) $cage->id)
+            ->assertSee($canaryEgg->egg_number)
+            ->assertDontSee($finchEgg->egg_number)
+            ->set('cageId', '')
+            ->set('species', 'Gouldian Finch')
+            ->assertSee($finchEgg->egg_number)
+            ->assertDontSee($canaryEgg->egg_number)
+            ->call('clearFilters')
+            ->assertSee($canaryEgg->egg_number)
+            ->assertSee($finchEgg->egg_number);
+    }
+
+    public function test_egg_rows_are_ordered_by_laying_date_newest_first(): void
+    {
+        $oldestEgg = Egg::factory()->create([
+            'egg_number' => 'EGG-ORDER-OLDEST',
+            'laying_date' => '2030-03-10',
+        ]);
+        $newestEgg = Egg::factory()->create([
+            'egg_number' => 'EGG-ORDER-NEWEST',
+            'laying_date' => '2030-03-12',
+        ]);
+        $middleEgg = Egg::factory()->create([
+            'egg_number' => 'EGG-ORDER-MIDDLE',
+            'laying_date' => '2030-03-11',
+        ]);
+
+        $this->get(route('eggs.index'))
+            ->assertOk()
+            ->assertSeeTextInOrder([
+                $newestEgg->egg_number,
+                $middleEgg->egg_number,
+                $oldestEgg->egg_number,
+            ])
+            ->assertSee('data-laying-date="2030-03-12"', false);
+    }
+
+    public function test_egg_rows_show_laying_date_and_cage_and_pair_egg_totals(): void
+    {
+        $cage = Cage::factory()->create();
+        $otherCage = Cage::factory()->create();
+        $father = Bird::factory()->male()->create();
+        $mother = Bird::factory()->female()->create();
+        $otherFather = Bird::factory()->male()->create();
+        $otherMother = Bird::factory()->female()->create();
+
+        $matchingEgg = Egg::factory()->create([
+            'cage_id' => $cage->id,
+            'father_bird_id' => $father->id,
+            'mother_bird_id' => $mother->id,
+            'laying_date' => '2030-03-10',
+        ]);
+        Egg::factory()->create([
+            'cage_id' => $cage->id,
+            'father_bird_id' => $father->id,
+            'mother_bird_id' => $mother->id,
+        ]);
+        Egg::factory()->create([
+            'cage_id' => $otherCage->id,
+            'father_bird_id' => $father->id,
+            'mother_bird_id' => $mother->id,
+        ]);
+        Egg::factory()->count(2)->create([
+            'cage_id' => $cage->id,
+            'father_bird_id' => $otherFather->id,
+            'mother_bird_id' => $otherMother->id,
+        ]);
+
+        $this->get(route('eggs.index'))
+            ->assertOk()
+            ->assertSee($matchingEgg->egg_number)
+            ->assertSee('Mar 10, 2030')
+            ->assertSee('Cage eggs: 4')
+            ->assertSee('Pair eggs: 3')
+            ->assertSee('Pair eggs: 2');
     }
 
     public function test_breeding_pairs_url_redirects_to_cages(): void

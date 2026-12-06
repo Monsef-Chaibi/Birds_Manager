@@ -9,44 +9,33 @@ use App\Models\IncubationSetting;
 use App\Services\EggIncubationCalculator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class EggController extends Controller
 {
-    public function index(Request $request)
+    public function index()
     {
-        $filters = $request->validate([
-            'cage_id' => ['nullable', 'integer', 'exists:cages,id'],
-            'species' => ['nullable', 'string', 'max:120'],
-            'status' => ['nullable', Rule::in(Egg::STATUSES)],
-        ]);
-
-        return view('eggs.index', [
-            'eggs' => Egg::with(['cage', 'fatherBird', 'motherBird', 'hatchedBird'])
-                ->when($filters['cage_id'] ?? null, fn ($query, $cageId) => $query->where('cage_id', $cageId))
-                ->when($filters['species'] ?? null, fn ($query, $species) => $query->where('species', $species))
-                ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
-                ->latest('laying_date')
-                ->paginate(15)
-                ->withQueryString(),
-            'cages' => Cage::with('currentBirds:id,name,ring_number')->orderBy('name')->get(),
-            'speciesOptions' => Egg::query()->distinct()->orderBy('species')->pluck('species'),
-            'statuses' => Egg::STATUSES,
-            'filters' => $filters,
-        ]);
+        return view('eggs.index');
     }
 
     public function create(Request $request)
     {
         $cages = Cage::with('currentBirds')->orderBy('name')->get();
-        $settings = IncubationSetting::query()->orderBy('species')->get();
+        $settings = IncubationSetting::query()
+            ->orderBy('species')
+            ->orderByRaw('CASE WHEN user_id = ? THEN 1 ELSE 0 END', [Auth::id() ?? 0])
+            ->get();
+        $requestedCageId = old('cage_id', $request->query('cage_id'));
+        $initialCageId = $cages->firstWhere('id', (int) $requestedCageId)?->id ?? '';
 
         $formData = [
             'egg' => new Egg(['status' => 'Incubating']),
             'cageBirds' => $this->cageBirdOptions($cages),
             'cageOptions' => $this->cagePickerOptions($cages),
+            'initialCageId' => $initialCageId,
             'initialFatherBirdId' => old('father_bird_id', ''),
             'initialMotherBirdId' => old('mother_bird_id', ''),
             'settings' => $settings,
@@ -118,7 +107,10 @@ class EggController extends Controller
             ], $calculator->calculate($species, $data['incubation_start_date'])));
         });
 
-        $egg->load(['cage', 'fatherBird', 'motherBird']);
+        $egg = Egg::query()
+            ->withEggGroupCounts()
+            ->with(['cage', 'fatherBird', 'motherBird'])
+            ->findOrFail($egg->id);
 
         return $request->expectsJson()
             ? response()->json([
@@ -146,7 +138,10 @@ class EggController extends Controller
     public function edit(Egg $egg)
     {
         $egg->load(['cage', 'fatherBird', 'motherBird']);
-        $settings = IncubationSetting::query()->orderBy('species')->get();
+        $settings = IncubationSetting::query()
+            ->orderBy('species')
+            ->orderByRaw('CASE WHEN user_id = ? THEN 1 ELSE 0 END', [Auth::id() ?? 0])
+            ->get();
 
         return view('eggs.form', [
             'egg' => $egg,
@@ -199,16 +194,25 @@ class EggController extends Controller
             : redirect()->route('eggs.show', $egg)->with('success', __('Egg updated.'));
     }
 
+    public function destroy(Request $request, Egg $egg)
+    {
+        $egg->delete();
+
+        return $request->expectsJson()
+            ? response()->json(['message' => __('Egg removed.')])
+            : redirect()->route('eggs.index')->with('success', __('Egg removed.'));
+    }
+
     /**
      * @return array<string, mixed>
      */
     private function validated(Request $request, bool $updating = false): array
     {
         return $request->validate([
-            ...($updating ? [] : ['cage_id' => ['required', 'integer', 'exists:cages,id']]),
+            ...($updating ? [] : ['cage_id' => ['required', 'integer', Rule::exists('cages', 'id')->where('user_id', Auth::id())]]),
             ...($updating ? [] : [
-                'father_bird_id' => ['required', 'integer', Rule::exists('birds', 'id')->where('gender', 'Male')],
-                'mother_bird_id' => ['required', 'integer', Rule::exists('birds', 'id')->where('gender', 'Female'), 'different:father_bird_id'],
+                'father_bird_id' => ['required', 'integer', Rule::exists('birds', 'id')->where('user_id', Auth::id())->where('gender', 'Male')],
+                'mother_bird_id' => ['required', 'integer', Rule::exists('birds', 'id')->where('user_id', Auth::id())->where('gender', 'Female'), 'different:father_bird_id'],
             ]),
             'species' => [$updating ? 'required' : 'nullable', 'string', 'max:120'],
             'laying_date' => ['required', 'date'],

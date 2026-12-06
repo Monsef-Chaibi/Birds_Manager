@@ -7,12 +7,16 @@ use App\Models\Activity;
 use App\Models\Bird;
 use App\Models\Cage;
 use App\Models\FeedingProgram;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Mockery;
+use Tests\Feature\Concerns\AuthenticatesAsUser;
 use Tests\TestCase;
 
 class QrCodeTest extends TestCase
 {
+    use AuthenticatesAsUser;
     use RefreshDatabase;
 
     public function test_birds_and_cages_receive_stable_qr_tokens_and_scan_profiles(): void
@@ -52,6 +56,24 @@ class QrCodeTest extends TestCase
         $this->assertSame($cageToken, $cage->fresh()->qr_token);
     }
 
+    public function test_arabic_qr_profiles_translate_bird_attributes(): void
+    {
+        $bird = Bird::create([
+            'name' => 'Arabic profile bird',
+            'species' => 'Canary',
+            'gender' => 'Unknown',
+            'color_mutations' => 'Normal',
+        ]);
+
+        $this->withSession(['locale' => 'ar'])
+            ->get(route('qr.bird.scan', $bird->qr_token))
+            ->assertOk()
+            ->assertSee('<html lang="ar" dir="rtl"', false)
+            ->assertSeeText('كناري')
+            ->assertSeeText('عادي')
+            ->assertSeeText('غير معروف');
+    }
+
     public function test_qr_record_lists_search_cages_by_their_current_birds(): void
     {
         $bird = Bird::create([
@@ -74,6 +96,35 @@ class QrCodeTest extends TestCase
             ->assertSee('data-search="c-01 sunny r-01"', false);
     }
 
+    public function test_scanned_bird_profile_shows_its_father_and_mother_details(): void
+    {
+        $father = Bird::factory()->male()->create([
+            'name' => 'Sunny father',
+            'ring_number' => 'F-123',
+            'species' => 'Canary',
+        ]);
+        $mother = Bird::factory()->female()->create([
+            'name' => 'Sunny mother',
+            'ring_number' => 'M-123',
+            'species' => 'Canary',
+        ]);
+        $bird = Bird::factory()->create([
+            'father_bird_id' => $father->id,
+            'mother_bird_id' => $mother->id,
+        ]);
+
+        $this->get(route('qr.bird.scan', $bird->qr_token))
+            ->assertOk()
+            ->assertSee(__('Father'))
+            ->assertSee($father->name)
+            ->assertSee($father->species)
+            ->assertSee($father->ring_number)
+            ->assertSee(__('Mother'))
+            ->assertSee($mother->name)
+            ->assertSee($mother->species)
+            ->assertSee($mother->ring_number);
+    }
+
     public function test_scanned_bird_actions_open_as_modals_and_keep_the_bird_context(): void
     {
         $bird = Bird::create([
@@ -89,6 +140,7 @@ class QrCodeTest extends TestCase
         $this->get(route('qr.bird.scan', $bird->qr_token))
             ->assertOk()
             ->assertSee('Bird details')
+            ->assertDontSee('Add Egg')
             ->assertSee('data-modal-url="'.e(route('birds.edit', [$bird, 'modal' => 1, 'lock_relationships' => 1])).'"', false)
             ->assertSee('data-modal-url="'.e(route('notes.create', ['modal' => 1, 'lock_relationships' => 1, 'lock_bird' => 1, 'lock_cage' => 1, 'bird_id' => $bird->id, 'cage_id' => $cage->id])).'"', false)
             ->assertSee('data-modal-url="'.e(route('activities.create', ['modal' => 1, 'lock_relationships' => 1, 'lock_bird' => 1, 'lock_cage' => 1, 'bird_ids' => [$bird->id], 'cage_ids' => [$cage->id]])).'"', false)
@@ -107,7 +159,7 @@ class QrCodeTest extends TestCase
             ->assertSee(__('Program name'));
     }
 
-    public function test_scanned_cage_actions_open_as_modals_and_keep_the_cage_context(): void
+    public function test_scanned_cage_add_egg_action_keeps_cage_context(): void
     {
         $cage = Cage::create(['name' => 'C-01', 'capacity' => 10]);
         $birds = collect([
@@ -121,6 +173,9 @@ class QrCodeTest extends TestCase
         $this->get(route('qr.cage.scan', $cage->qr_token))
             ->assertOk()
             ->assertSee('Cage details')
+            ->assertSee('Add Egg')
+            ->assertSee('href="'.e(route('eggs.create', ['cage_id' => $cage->id])).'"', false)
+            ->assertDontSee('data-modal-url="'.e(route('eggs.create', ['modal' => 1, 'cage_id' => $cage->id])).'"', false)
             ->assertSee('data-modal-url="'.e(route('cages.edit', [$cage, 'modal' => 1, 'lock_relationships' => 1])).'"', false)
             ->assertSee('data-modal-url="'.e(route('notes.create', ['modal' => 1, 'lock_relationships' => 1, 'lock_bird' => 1, 'lock_cage' => 1, 'cage_id' => $cage->id])).'"', false)
             ->assertSee('data-modal-url="'.e(route('activities.create', ['modal' => 1, 'lock_relationships' => 1, 'lock_bird' => 1, 'lock_cage' => 1, 'bird_ids' => $birds->pluck('id')->all(), 'cage_ids' => [$cage->id]])).'"', false)
@@ -461,6 +516,84 @@ class QrCodeTest extends TestCase
         $this->get(route('qr.bird.scan', $bird->qr_token))->assertNotFound();
     }
 
+    public function test_cage_downloads_show_the_breeding_pair_or_first_two_current_birds(): void
+    {
+        $breedingCage = Cage::create(['name' => 'Breeding cage', 'capacity' => 10]);
+        $father = Bird::factory()->male()->create(['name' => 'Parent father']);
+        $mother = Bird::factory()->female()->create(['name' => 'Parent mother']);
+        $baby = Bird::factory()->create(['name' => 'Baby bird']);
+        foreach ([$father, $mother, $baby] as $bird) {
+            $breedingCage->birds()->attach($bird->id, ['assigned_at' => now()]);
+        }
+        $breedingCage->breedingPairs()->create([
+            'male_bird_id' => $father->id,
+            'female_bird_id' => $mother->id,
+            'started_at' => now(),
+        ]);
+
+        $fallbackCage = Cage::create(['name' => 'Other cage', 'capacity' => 10]);
+        $firstBird = Bird::factory()->create(['name' => 'First bird']);
+        $secondBird = Bird::factory()->create(['name' => 'Second bird']);
+        $thirdBird = Bird::factory()->create(['name' => 'Third bird']);
+        $removedBird = Bird::factory()->create(['name' => 'Removed bird']);
+        foreach ([$firstBird, $secondBird, $thirdBird] as $index => $bird) {
+            $fallbackCage->birds()->attach($bird->id, ['assigned_at' => now()->addSeconds($index)]);
+        }
+        $fallbackCage->birds()->attach($removedBird->id, [
+            'assigned_at' => now()->subDay(),
+            'removed_at' => now(),
+        ]);
+
+        $breedingLabel = $this->get(route('qr.cage.svg', $breedingCage->qr_token))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/svg+xml')
+            ->getContent();
+        $this->assertStringContainsString('Parent father', $breedingLabel);
+        $this->assertStringContainsString('Parent mother', $breedingLabel);
+        $this->assertStringNotContainsString('Baby bird', $breedingLabel);
+
+        $fallbackLabel = $this->get(route('qr.cage.svg', $fallbackCage->qr_token))
+            ->assertOk()
+            ->getContent();
+        $this->assertStringContainsString('First bird', $fallbackLabel);
+        $this->assertStringContainsString('Second bird', $fallbackLabel);
+        $this->assertStringNotContainsString('Third bird', $fallbackLabel);
+        $this->assertStringNotContainsString('Removed bird', $fallbackLabel);
+
+        $png = $this->get(route('qr.cage.image', $fallbackCage->qr_token))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/png')
+            ->getContent();
+        $imageSize = getimagesizefromstring($png);
+        $this->assertSame(770, $imageSize[1]);
+
+        $pdf = Mockery::mock(\Barryvdh\DomPDF\PDF::class);
+        $pdf->shouldReceive('setPaper')->once()->with('a4')->andReturnSelf();
+        $pdf->shouldReceive('download')
+            ->once()
+            ->with('bird-manager-qr-labels.pdf')
+            ->andReturn(response('PDF content', 200, ['Content-Type' => 'application/pdf']));
+        Pdf::shouldReceive('loadView')
+            ->once()
+            ->withArgs(function (string $viewName, array $data) use ($fallbackCage): bool {
+                $this->assertSame('qr-codes.pdf', $viewName);
+                $label = collect($data['labels'])->firstWhere('name', $fallbackCage->name);
+                $this->assertSame(['First bird', 'Second bird'], $label['birds']);
+
+                $html = view($viewName, $data)->render();
+                $this->assertStringContainsString('Birds: First bird · Second bird', $html);
+                $this->assertStringNotContainsString('Third bird', $html);
+
+                return true;
+            })
+            ->andReturn($pdf);
+
+        $this->get(route('qr.pdf', [
+            'cages' => [$fallbackCage->id],
+            'size' => 'medium',
+        ]))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    }
+
     public function test_selected_records_can_be_downloaded_as_a_pdf_label_sheet(): void
     {
         $bird = Bird::create([
@@ -480,6 +613,23 @@ class QrCodeTest extends TestCase
         $this->assertStringContainsString('PlaypenSans', $response->getContent());
     }
 
+    public function test_arabic_pdf_labels_use_an_arabic_capable_font(): void
+    {
+        $bird = Bird::create([
+            'name' => 'Arabic label bird',
+            'species' => 'Canary',
+            'gender' => 'Unknown',
+            'color_mutations' => 'Normal',
+        ]);
+
+        $response = $this->withSession(['locale' => 'ar'])
+            ->get(route('qr.pdf', ['birds' => [$bird->id], 'size' => 'medium']))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+
+        $this->assertStringContainsString('DejaVuSans', $response->getContent());
+    }
+
     public function test_qr_urls_can_use_an_explicit_host_when_the_application_is_opened_over_lan(): void
     {
         $bird = Bird::create([
@@ -496,7 +646,7 @@ class QrCodeTest extends TestCase
 
     public function test_qr_codes_keep_the_configured_url_while_view_links_use_the_current_app_host(): void
     {
-        config(['qr.public_url' => 'http://192.168.1.35:8000']);
+        config(['qr.public_url' => 'https://birds.example.test:8443']);
 
         $bird = Bird::create([
             'name' => 'Configured bird',
@@ -506,8 +656,8 @@ class QrCodeTest extends TestCase
         ]);
         $cage = Cage::create(['name' => 'Configured cage', 'capacity' => 10]);
 
-        $birdUrl = 'http://192.168.1.35:8000/scan/bird/'.$bird->qr_token;
-        $cageUrl = 'http://192.168.1.35:8000/scan/cage/'.$cage->qr_token;
+        $birdUrl = 'https://birds.example.test:8443/scan/bird/'.$bird->qr_token;
+        $cageUrl = 'https://birds.example.test:8443/scan/cage/'.$cage->qr_token;
 
         $this->assertSame($birdUrl, $bird->qrUrl());
         $this->assertSame($cageUrl, $cage->qrUrl());

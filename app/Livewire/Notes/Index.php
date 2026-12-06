@@ -5,6 +5,8 @@ namespace App\Livewire\Notes;
 use App\Models\Bird;
 use App\Models\Cage;
 use App\Models\Note;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -70,8 +72,8 @@ class Index extends Component
             'description' => ['required', 'string'],
             'recordedAt' => ['required', 'date'],
             'category' => ['required', 'string', 'max:80'],
-            'birdId' => ['nullable', 'exists:birds,id'],
-            'cageId' => ['nullable', 'exists:cages,id'],
+            'birdId' => ['nullable', Rule::exists('birds', 'id')->where('user_id', Auth::id())],
+            'cageId' => ['nullable', Rule::exists('cages', 'id')->where('user_id', Auth::id())],
         ]);
         Note::updateOrCreate(['id' => $this->editingId], [
             'title' => $data['title'], 'description' => $data['description'],

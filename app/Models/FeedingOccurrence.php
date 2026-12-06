@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCurrentUser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class FeedingOccurrence extends Model
 {
+    use BelongsToCurrentUser;
+
     protected $fillable = ['feeding_program_id', 'feeding_program_item_id', 'food_id', 'scheduled_for', 'status', 'completed_at', 'notes'];
 
     protected function casts(): array

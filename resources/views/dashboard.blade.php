@@ -5,7 +5,7 @@
         icon="layout-dashboard">
         <span class="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-sm font-bold ring-1 ring-inset ring-white/15">
             <i data-lucide="calendar-days" class="h-4 w-4"></i>
-            {{ now()->translatedFormat('M j, Y') }}
+            {{ now()->translatedFormat(app()->isLocale('ar') ? 'j F Y' : 'M j, Y') }}
         </span>
         <a href="{{ route('activities.create') }}" data-modal-url="{{ route('activities.create', ['modal' => 1]) }}"
             data-modal-title="{{ __('Create activity') }}"
@@ -50,7 +50,7 @@
             </div>
             @forelse($todayActivities as $activity)
                 <div class="flex items-center gap-4 border-t border-slate-100 py-4 dark:border-slate-800">
-                    <div class="w-16 text-sm font-bold text-slate-400">{{ $activity->starts_at->translatedFormat('g:i A') }}</div>
+                    <div class="w-16 text-sm font-bold text-slate-400">{{ $activity->starts_at->translatedFormat(app()->isLocale('ar') ? 'g:i a' : 'g:i A') }}</div>
                     <div class="h-2 w-2 rounded-full bg-emerald-500"></div>
                     <div class="min-w-0 flex-1">
                         <p class="truncate font-bold">{{ $activity->title }}</p>
@@ -95,9 +95,9 @@
                     <a href="{{ route('activities.edit', $activity) }}" class="block border-b border-white/10 pb-4">
                         <div class="flex justify-between gap-3">
                             <p class="font-bold">{{ $activity->title }}</p><span
-                                class="text-xs text-emerald-300">{{ $activity->starts_at->translatedFormat('M j') }}</span>
+                                class="text-xs text-emerald-300">{{ $activity->starts_at->translatedFormat(app()->isLocale('ar') ? 'j F' : 'M j') }}</span>
                         </div>
-                        <p class="mt-1 text-xs text-slate-400">{{ $activity->starts_at->translatedFormat('g:i A') }} ·
+                        <p class="mt-1 text-xs text-slate-400">{{ $activity->starts_at->translatedFormat(app()->isLocale('ar') ? 'g:i a' : 'g:i A') }} ·
                             {{ __($activity->type) }}</p>
                 </a>@empty<p class="text-sm text-slate-400">{{ __('No pending activities yet.') }}</p>
                 @endforelse
@@ -114,9 +114,9 @@
         </div>
         @forelse ($upcomingHatchings as $egg)
             <a href="{{ route('eggs.show', $egg) }}" class="grid gap-1 border-t border-slate-100 py-3 dark:border-slate-800 sm:grid-cols-[1fr_1fr_1.2fr_auto] sm:items-center">
-                <span><b>{{ $egg->egg_number }}</b><small class="block text-slate-500">{{ $egg->species }}</small></span>
+                <span><b>{{ $egg->egg_number }}</b><small class="block text-slate-500">{{ __($egg->species) }}</small></span>
                 <span class="text-sm text-slate-500">{{ $egg->cage->name }} · {{ $egg->fatherBird->name ?: __('Unnamed father') }} + {{ $egg->motherBird->name ?: __('Unnamed mother') }}</span>
-                <span class="text-sm">{{ __('Estimated') }} {{ $egg->estimated_hatch_date->translatedFormat('M j, Y') }}<small class="block text-slate-500">{{ $egg->minimum_hatch_date->translatedFormat('M j') }} – {{ $egg->maximum_hatch_date->translatedFormat('M j') }}</small></span>
+                <span class="text-sm">{{ __('Estimated') }} {{ $egg->estimated_hatch_date->translatedFormat(app()->isLocale('ar') ? 'j F Y' : 'M j, Y') }}<small class="block text-slate-500">{{ $egg->minimum_hatch_date->translatedFormat(app()->isLocale('ar') ? 'j F' : 'M j') }} – {{ $egg->maximum_hatch_date->translatedFormat(app()->isLocale('ar') ? 'j F' : 'M j') }}</small></span>
                 <span class="w-fit rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-700">{{ __('Incubating') }}</span>
             </a>
         @empty
@@ -136,7 +136,7 @@
                     class="flex items-center gap-3 border-t border-slate-100 py-3 dark:border-slate-800"><span
                         class="grid h-9 w-9 place-items-center rounded-xl bg-emerald-100 text-emerald-700">✦</span><span
                         class="flex-1"><b class="block">{{ $bird->name }}</b><small
-                            class="text-slate-400">{{ $bird->species }} · #{{ $bird->ring_number }}</small></span><small
+                            class="text-slate-400">{{ __($bird->species) }} · #{{ $bird->ring_number }}</small></span><small
                             class="text-slate-400">{{ $bird->currentCage->first()?->name ?? __('Unassigned') }}</small></a>@empty<p
                             class="py-6 text-sm text-slate-500">{{ __('Add your first bird to get started.') }}</p>
             @endforelse

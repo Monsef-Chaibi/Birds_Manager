@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCurrentUser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class FeedingProgram extends Model
 {
+    use BelongsToCurrentUser;
+
     protected $fillable = ['name', 'recurrence_type', 'interval_number', 'weekdays', 'starts_on', 'ends_on', 'notes', 'status'];
 
     protected function casts(): array

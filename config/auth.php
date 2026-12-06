@@ -20,6 +20,9 @@ return [
         'passwords' => env('AUTH_PASSWORD_BROKER', 'users'),
     ],
 
+    'browser_cookie_name' => env('BROWSER_AUTH_COOKIE', 'birds_manager_browser'),
+    'legacy_data_owner_email' => env('LEGACY_DATA_OWNER_EMAIL'),
+
     /*
     |--------------------------------------------------------------------------
     | Authentication Guards

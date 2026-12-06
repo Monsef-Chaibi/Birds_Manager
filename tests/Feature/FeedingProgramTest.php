@@ -8,14 +8,17 @@ use App\Models\Cage;
 use App\Models\FeedingOccurrence;
 use App\Models\FeedingProgram;
 use App\Models\Food;
+use App\Models\User;
 use App\Services\FeedingOccurrenceGenerator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Livewire\Livewire;
+use Tests\Feature\Concerns\AuthenticatesAsUser;
 use Tests\TestCase;
 
 class FeedingProgramTest extends TestCase
 {
+    use AuthenticatesAsUser;
     use RefreshDatabase;
 
     public function test_every_days_program_generates_expected_occurrences_without_duplicates(): void
@@ -35,6 +38,39 @@ class FeedingProgramTest extends TestCase
         $this->assertSame(5, $generator->generate(Carbon::today()->toImmutable(), Carbon::today()->addDays(30)->toImmutable()));
         $this->assertSame(0, $generator->generate(Carbon::today()->toImmutable(), Carbon::today()->addDays(30)->toImmutable()));
         $this->assertSame(5, FeedingOccurrence::count());
+    }
+
+    public function test_scheduled_generation_creates_occurrences_for_each_users_programs(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-09 08:00:00'));
+        $firstUser = auth()->user();
+        $firstFood = Food::create(['name' => 'First user food', 'category' => 'Other']);
+        $firstProgram = FeedingProgram::create([
+            'name' => 'First user plan',
+            'recurrence_type' => 'daily',
+            'starts_on' => '2026-11-09',
+        ]);
+        $firstProgram->items()->create(['food_id' => $firstFood->id, 'food_name' => $firstFood->name]);
+
+        $secondUser = User::factory()->create();
+        $this->actingAs($secondUser);
+        $secondFood = Food::create(['name' => 'Second user food', 'category' => 'Other']);
+        $secondProgram = FeedingProgram::create([
+            'name' => 'Second user plan',
+            'recurrence_type' => 'daily',
+            'starts_on' => '2026-11-09',
+        ]);
+        $secondProgram->items()->create(['food_id' => $secondFood->id, 'food_name' => $secondFood->name]);
+        $this->actingAs($firstUser);
+
+        $this->artisan('feeding:generate-occurrences', [
+            '--from' => '2026-11-09',
+            '--until' => '2026-11-09',
+        ])->expectsOutput('Generated 2 feeding occurrence(s).')
+            ->assertSuccessful();
+
+        $this->assertDatabaseCount('feeding_occurrences', 2);
+        $this->assertAuthenticatedAs($firstUser);
     }
 
     public function test_arabic_feeding_calendar_events_use_arabic_food_names(): void

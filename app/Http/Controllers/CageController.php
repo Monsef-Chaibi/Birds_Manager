@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Bird;
 use App\Models\Cage;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -25,6 +26,7 @@ class CageController extends Controller
                 'cage' => new Cage,
                 'birds' => Bird::with('currentCage')->orderBy('name')->get(),
                 'lockRelationships' => false,
+                'nextCageName' => Cage::nextNumberedName(),
             ]);
         }
 
@@ -32,16 +34,20 @@ class CageController extends Controller
             'cage' => new Cage,
             'birds' => Bird::with('currentCage')->orderBy('name')->get(),
             'lockRelationships' => false,
+            'nextCageName' => Cage::nextNumberedName(),
         ]);
     }
 
     public function store(Request $request)
     {
-        $data = $this->validated($request);
+        $data = $this->validated($request, true);
         $birdIds = $data['bird_ids'] ?? [];
         unset($data['bird_ids']);
         $cage = DB::transaction(function () use ($data, $birdIds) {
-            $cage = Cage::create($data + ['capacity' => 10]);
+            $cage = Cage::create($data + [
+                'name' => Cage::nextNumberedName(),
+                'capacity' => 10,
+            ]);
             $this->syncBirds($cage, $birdIds);
 
             return $cage;
@@ -118,13 +124,18 @@ class CageController extends Controller
         return $request->expectsJson() ? response()->json(['message' => __('Cage deleted.')]) : redirect()->route('cages.index')->with('success', __('Cage deleted.'));
     }
 
-    private function validated(Request $request): array
+    private function validated(Request $request, bool $creating = false): array
     {
-        return $request->validate([
-            'name' => ['required', 'string', 'max:120', Rule::unique('cages', 'name')->ignore($request->route('cage'))],
+        $rules = [
             'bird_ids' => ['nullable', 'array', 'max:10'],
-            'bird_ids.*' => ['integer', 'distinct', 'exists:birds,id'],
-        ]);
+            'bird_ids.*' => ['integer', 'distinct', Rule::exists('birds', 'id')->where('user_id', Auth::id())],
+        ];
+
+        if (! $creating) {
+            $rules['name'] = ['required', 'string', 'max:120', Rule::unique('cages', 'name')->where('user_id', Auth::id())->ignore($request->route('cage'))];
+        }
+
+        return $request->validate($rules);
     }
 
     private function syncBirds(Cage $cage, array $birdIds): void

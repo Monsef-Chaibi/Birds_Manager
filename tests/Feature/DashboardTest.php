@@ -8,10 +8,12 @@ use App\Models\FeedingProgram;
 use App\Models\Food;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Tests\Feature\Concerns\AuthenticatesAsUser;
 use Tests\TestCase;
 
 class DashboardTest extends TestCase
 {
+    use AuthenticatesAsUser;
     use RefreshDatabase;
 
     public function test_daily_rhythm_shows_today_feeding_occurrences_without_showing_past_ones(): void
@@ -61,5 +63,15 @@ class DashboardTest extends TestCase
         $this->get(route('dashboard'))
             ->assertOk()
             ->assertSeeText('Nothing scheduled today. Enjoy the quiet.');
+    }
+
+    public function test_sidebar_and_backdrop_stay_hidden_until_mobile_menu_is_opened(): void
+    {
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('sidebar: false', false)
+            ->assertSee('x-cloak x-show="sidebar"', false)
+            ->assertSee('<aside x-cloak', false)
+            ->assertSee('@click="sidebar=true"', false);
     }
 }

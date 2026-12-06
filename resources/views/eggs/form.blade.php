@@ -1,4 +1,4 @@
-@extends('layouts.app', ['heading' => $egg->exists ? 'Edit Egg' : 'Register Egg'])
+@extends('layouts.app', ['heading' => $egg->exists ? __('Edit egg') : __('Register egg')])
 @section('content')
     @include('eggs._form')
 @endsection

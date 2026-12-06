@@ -20,6 +20,37 @@
                 class="mt-2 px-4 py-3 w-full rounded-xl border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800"><small
                 data-error="ends_at" class="mt-1 block text-xs text-rose-600"></small></label>
     </div>
+    @php($recurrenceType = old('recurrence_type', $activity->recurrence_type ?? 'none'))
+    @php($selectedWeekdays = array_map('intval', old('weekdays', $activity->weekdays ?? [])))
+    <div x-data="{ recurrenceType: @js($recurrenceType) }" class="space-y-4">
+        <label class="block text-sm font-bold">{{ __('Repeat type') }}
+            <select name="recurrence_type" x-model="recurrenceType"
+                class="mt-2 w-full rounded-2xl border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-slate-800">
+                <option value="none">{{ __('Does not repeat') }}</option>
+                <option value="weekly">{{ __('Weekly Schedule') }}</option>
+                <option value="monthly">{{ __('Monthly') }}</option>
+            </select>
+        </label>
+        <div x-cloak x-show="recurrenceType === 'weekly'">
+            <p class="mb-2 text-sm font-bold">{{ __('Select weekdays') }}</p>
+            <div class="flex flex-wrap gap-2">
+                @foreach (['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as $index => $day)
+                    <label class="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200">
+                        <input type="checkbox" name="weekdays[]" value="{{ $index + 1 }}"
+                            @checked(in_array($index + 1, $selectedWeekdays, true)) class="me-1">
+                        {{ __($day) }}
+                    </label>
+                @endforeach
+            </div>
+            <small data-error="weekdays" class="mt-1 block text-xs text-rose-600"></small>
+        </div>
+        <label x-cloak x-show="recurrenceType !== 'none'" class="block text-sm font-bold">{{ __('Repeat end date') }}
+            <input type="date" name="ends_on" min="{{ $activity->starts_at?->format('Y-m-d') }}"
+                value="{{ old('ends_on', $activity->ends_on?->format('Y-m-d')) }}"
+                class="mt-2 w-full rounded-2xl border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-slate-800">
+            <small data-error="ends_on" class="mt-1 block text-xs text-rose-600"></small>
+        </label>
+    </div>
     <div class="grid gap-4 sm:grid-cols-2">
         <x-record-picker :items="$birds" kind="bird" label="Related birds (optional, multiple)" name="bird_ids"
             :selected="$lockBirds ? $lockedBirdIds : old('bird_ids', $selectedBirdIds)" :multiple="true"

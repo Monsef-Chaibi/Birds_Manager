@@ -22,7 +22,7 @@
 
     <section class="mb-6 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-[#A5D6A7]/70">
         <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <div><p class="text-xs font-black uppercase tracking-wider text-[#1B5E20]">{{ __('Weekly Schedule') }}</p><h3 class="mt-1 text-xl font-black">{{ $week->translatedFormat('M j') }} – {{ $week->copy()->endOfWeek()->translatedFormat('M j, Y') }}</h3></div>
+            <div><p class="text-xs font-black uppercase tracking-wider text-[#1B5E20]">{{ __('Weekly Schedule') }}</p><h3 class="mt-1 text-xl font-black">{{ $week->translatedFormat(app()->isLocale('ar') ? 'j F' : 'M j') }} – {{ $week->copy()->endOfWeek()->translatedFormat(app()->isLocale('ar') ? 'j F Y' : 'M j, Y') }}</h3></div>
             <div class="flex gap-2"><button wire:click="$set('weekStart', '{{ $week->copy()->subWeek()->toDateString() }}')" class="bm-button-outline rounded-xl px-3 py-2 text-sm font-bold" aria-label="{{ __('Previous week') }}">‹</button><button wire:click="$set('weekStart', '{{ now()->startOfWeek()->toDateString() }}')" class="bm-button-outline rounded-xl px-3 py-2 text-sm font-bold">{{ __('Today') }}</button><button wire:click="$set('weekStart', '{{ $week->copy()->addWeek()->toDateString() }}')" class="bm-button-outline rounded-xl px-3 py-2 text-sm font-bold" aria-label="{{ __('Next week') }}">›</button></div>
         </div>
         <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-7">
@@ -49,7 +49,7 @@
         <div class="divide-y divide-[#A5D6A7]/40">
             @forelse($programs as $program)
                 <div wire:key="program-{{ $program->id }}" wire:click="openProgramDetails({{ $program->id }})" role="button" tabindex="0" class="flex cursor-pointer flex-wrap items-center gap-4 rounded-2xl py-4 transition hover:bg-[#E8F5E9]/50">
-                    <div class="grid h-10 w-10 place-items-center rounded-xl bg-[#E8F5E9] text-[#1B5E20]">↻</div><div class="min-w-0 flex-1"><p class="font-black">{{ $program->name }}</p><p class="text-xs text-slate-500">{{ __(str_replace('_', ' ', ucfirst($program->recurrence_type))) }} · {{ __('Start Date') }} {{ $program->starts_on->translatedFormat('M j, Y') }} · {{ $program->items->map(fn ($item) => app()->isLocale('ar') && $item->food?->name_ar ? $item->food->name_ar : ($item->food?->name ?? $item->food_name))->join(', ') }}</p></div><span class="rounded-full bg-[#E8F5E9] px-2.5 py-1 text-[10px] font-bold text-[#1B5E20]">{{ __($program->status === 'active' ? 'Active' : 'Paused') }}</span><button wire:click.stop="openEditProgram({{ $program->id }})" class="text-xs font-bold text-[#1B5E20]">{{ __('Edit') }}</button><button wire:click.stop="toggleProgram({{ $program->id }})" class="text-xs font-bold text-slate-500">{{ __($program->status === 'active' ? 'Pause' : 'Resume') }}</button><button wire:click.stop="deleteProgram({{ $program->id }})" data-swal-confirm="{{ __('Delete this program?') }}" class="text-xs font-bold text-rose-600">{{ __('Delete') }}</button>
+                    <div class="grid h-10 w-10 place-items-center rounded-xl bg-[#E8F5E9] text-[#1B5E20]">↻</div><div class="min-w-0 flex-1"><p class="font-black">{{ $program->name }}</p><p class="text-xs text-slate-500">{{ __(str_replace('_', ' ', ucfirst($program->recurrence_type))) }} · {{ __('Start Date') }} {{ $program->starts_on->translatedFormat(app()->isLocale('ar') ? 'j F Y' : 'M j, Y') }} · {{ $program->items->map(fn ($item) => app()->isLocale('ar') && $item->food?->name_ar ? $item->food->name_ar : ($item->food?->name ?? $item->food_name))->join(', ') }}</p></div><span class="rounded-full bg-[#E8F5E9] px-2.5 py-1 text-[10px] font-bold text-[#1B5E20]">{{ __($program->status === 'active' ? 'Active' : 'Paused') }}</span><button wire:click.stop="openEditProgram({{ $program->id }})" class="text-xs font-bold text-[#1B5E20]">{{ __('Edit') }}</button><button wire:click.stop="toggleProgram({{ $program->id }})" class="text-xs font-bold text-slate-500">{{ __($program->status === 'active' ? 'Pause' : 'Resume') }}</button><button wire:click.stop="deleteProgram({{ $program->id }})" data-swal-confirm="{{ __('Delete this program?') }}" class="text-xs font-bold text-rose-600">{{ __('Delete') }}</button>
                 </div>
             @empty<p class="py-8 text-center text-sm text-slate-500">{{ __('No feeding programs yet.') }}</p>@endforelse
         </div>
@@ -59,7 +59,7 @@
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3"><div><p class="text-xs font-black uppercase tracking-wider text-[#1B5E20]">{{ __('Food Items Database') }}</p><h3 class="mt-1 text-xl font-black">{{ $foodCatalog->count() }} {{ __('Food Items') }}</h3></div><div class="flex flex-wrap gap-2"><input wire:model.live.debounce.300ms="foodSearch" placeholder="{{ __('Search food items...') }}" class="bm-control rounded-xl px-3 py-2 text-sm"><select wire:model.live="foodCategoryFilter" class="bm-control rounded-xl px-3 py-2 text-sm"><option value="">{{ __('All categories') }}</option>@foreach($foodCategories as $category)<option value="{{ $category }}">{{ __($category) }}</option>@endforeach</select></div></div>
         <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             @forelse($foodCatalog as $food)
-                <div wire:key="food-{{ $food->id }}" class="rounded-2xl bg-[#E8F5E9]/50 p-4 ring-1 ring-[#A5D6A7]/50"><div class="flex items-start justify-between gap-3"><div><p class="font-black text-[#1B5E20]">{{ app()->isLocale('ar') && $food->name_ar ? $food->name_ar : $food->name }}</p><p class="text-xs text-slate-500">{{ app()->isLocale('ar') ? $food->name : $food->name_ar }} · {{ __($food->category) }}</p></div><span class="rounded-full px-2 py-1 text-[10px] font-bold {{ $food->active ? 'bg-[#E8F5E9] text-[#1B5E20]' : 'bg-slate-100 text-slate-500' }}">{{ __($food->active ? 'Active' : 'Inactive') }}</span></div><div class="mt-3 flex gap-3 text-xs font-bold"><button wire:click="editFood({{ $food->id }})" class="text-[#1B5E20]">{{ __('Edit') }}</button><button wire:click="deleteFood({{ $food->id }})" data-swal-confirm="{{ __('Delete or archive this food item?') }}" class="text-rose-600">{{ __('Delete') }}</button></div></div>
+                <div wire:key="food-{{ $food->id }}" class="rounded-2xl bg-[#E8F5E9]/50 p-4 ring-1 ring-[#A5D6A7]/50"><div class="flex items-start justify-between gap-3"><div><p class="font-black text-[#1B5E20]">{{ app()->isLocale('ar') && $food->name_ar ? $food->name_ar : $food->name }}</p><p class="text-xs text-slate-500">{{ app()->isLocale('ar') ? $food->name : $food->name_ar }} · {{ __($food->category) }}</p></div><span class="rounded-full px-2 py-1 text-[10px] font-bold {{ $food->active ? 'bg-[#E8F5E9] text-[#1B5E20]' : 'bg-slate-100 text-slate-500' }}">{{ __($food->active ? 'Active' : 'Inactive') }}</span></div>@unless ($food->is_global)<div class="mt-3 flex gap-3 text-xs font-bold"><button wire:click="editFood({{ $food->id }})" class="text-[#1B5E20]">{{ __('Edit') }}</button><button wire:click="deleteFood({{ $food->id }})" data-swal-confirm="{{ __('Delete or archive this food item?') }}" class="text-rose-600">{{ __('Delete') }}</button></div>@endunless</div>
             @empty<p class="py-8 text-center text-sm text-slate-500">{{ __('No food items found.') }}</p>@endforelse
         </div>
     </section>
@@ -75,7 +75,7 @@
                     <div>
                         <p class="text-xs font-black uppercase tracking-wider text-[#1B5E20]">{{ __('Scheduled feeding') }}</p>
                         <h2 class="mt-1 text-xl font-black">
-                            {{ __($selectedDay->format('l')) }}, {{ $selectedDay->translatedFormat('M j, Y') }}
+                            {{ __($selectedDay->format('l')) }}, {{ $selectedDay->translatedFormat(app()->isLocale('ar') ? 'j F Y' : 'M j, Y') }}
                         </h2>
                     </div>
                     <button wire:click="closeDetails" class="bm-compact-control text-2xl text-slate-400"
@@ -144,11 +144,11 @@
                         </div>
                         <div>
                             <p class="text-xs font-bold text-slate-500">{{ __('Start Date') }}</p>
-                            <p class="font-bold">{{ $selectedProgram->starts_on->translatedFormat('M j, Y') }}</p>
+                            <p class="font-bold">{{ $selectedProgram->starts_on->translatedFormat(app()->isLocale('ar') ? 'j F Y' : 'M j, Y') }}</p>
                         </div>
                         <div>
                             <p class="text-xs font-bold text-slate-500">{{ __('End Date') }}</p>
-                            <p class="font-bold">{{ $selectedProgram->ends_on?->translatedFormat('M j, Y') ?? __('No end date') }}</p>
+                            <p class="font-bold">{{ $selectedProgram->ends_on?->translatedFormat(app()->isLocale('ar') ? 'j F Y' : 'M j, Y') ?? __('No end date') }}</p>
                         </div>
                     </div>
                     <div>
@@ -180,7 +180,7 @@
                         <div class="flex flex-wrap gap-2">
                             @forelse($upcomingOccurrences->unique('scheduled_for') as $occurrence)
                                 <span class="rounded-full bg-[#E8F5E9] px-3 py-1 text-xs font-bold text-[#1B5E20]">
-                                    {{ $occurrence->scheduled_for->translatedFormat('M j') }}
+                                    {{ $occurrence->scheduled_for->translatedFormat(app()->isLocale('ar') ? 'j F' : 'M j') }}
                                 </span>
                             @empty
                                 <span class="text-sm text-slate-500">{{ __('No upcoming feeding days.') }}</span>

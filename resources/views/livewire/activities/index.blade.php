@@ -44,7 +44,7 @@
                 @endif
                 @if ($typeFilter)
                     <span
-                        class="bm-chip inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold">{{ $typeFilter }}
+                        class="bm-chip inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold">{{ __($typeFilter) }}
                         <button wire:click="$set('typeFilter', '')" aria-label="{{ __('Remove type') }}">×</button></span>
                 @endif
             </div>
@@ -109,8 +109,8 @@
                             class="grid h-10 w-10 place-items-center rounded-xl bg-slate-100 text-xs font-black text-slate-500 dark:bg-slate-800 dark:text-slate-300 md:hidden">◷</span>
                         <div>
                             <p class="font-black text-slate-800 dark:text-white">
-                                {{ $activity->starts_at->translatedFormat('M j') }}</p>
-                            <p class="text-xs font-semibold text-slate-400">{{ $activity->starts_at->translatedFormat('g:i A') }}
+                                {{ $activity->starts_at->translatedFormat(app()->isLocale('ar') ? 'j F' : 'M j') }}</p>
+                            <p class="text-xs font-semibold text-slate-400">{{ $activity->starts_at->translatedFormat(app()->isLocale('ar') ? 'g:i a' : 'g:i A') }}
                             </p>
                         </div>
                     </div>
@@ -129,7 +129,7 @@
                     <div class="flex items-center gap-3 text-xs font-black">
                         <button wire:click="openEditModal({{ $activity->id }})"
                             class="text-slate-500 transition hover:text-emerald-600">{{ __('Edit') }}</button>
-                        @if ($activity->isMultiDay())
+                        @if ($activity->usesDailyStatuses())
                             <a href="{{ route('calendar') }}"
                                 class="text-emerald-600 transition hover:text-emerald-700">{{ __('Complete days in calendar') }}</a>
                         @elseif ($activity->status !== 'Completed')
@@ -200,6 +200,41 @@
                             </small>
                         </label>
                     </div>
+                    <label class="block text-sm font-bold">{{ __('Repeat type') }}
+                        <select wire:model.live="recurrenceType"
+                            class="mt-2 w-full rounded-2xl border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-slate-800">
+                            <option value="none">{{ __('Does not repeat') }}</option>
+                            <option value="weekly">{{ __('Weekly Schedule') }}</option>
+                            <option value="monthly">{{ __('Monthly') }}</option>
+                        </select>
+                    </label>
+                    @if ($recurrenceType === 'weekly')
+                        <div>
+                            <p class="mb-2 text-sm font-bold">{{ __('Select weekdays') }}</p>
+                            <div class="flex flex-wrap gap-2">
+                                @foreach (['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as $index => $day)
+                                    <label class="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200">
+                                        <input type="checkbox" wire:model="weekdays" value="{{ $index + 1 }}" class="me-1">
+                                        {{ __($day) }}
+                                    </label>
+                                @endforeach
+                            </div>
+                            @error('weekdays')
+                                <p class="mt-2 text-xs text-rose-600">{{ $message }}</p>
+                            @enderror
+                        </div>
+                    @endif
+                    @if ($recurrenceType !== 'none')
+                        <label class="block text-sm font-bold">{{ __('Repeat end date') }}
+                            <input required type="date" min="{{ substr($startsAt, 0, 10) }}" wire:model="endsOn"
+                                class="mt-2 w-full rounded-2xl border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-slate-800">
+                            <small class="mt-1 block text-xs text-rose-600">
+                                @error('endsOn')
+                                    {{ $message }}
+                                @enderror
+                            </small>
+                        </label>
+                    @endif
                     <div class="grid gap-4 sm:grid-cols-2">
                         <x-record-picker :items="$birds" kind="bird" label="Related birds" wire-model="birdIds"
                             :selected="$birdIds" :multiple="true" placeholder="Search birds..." />

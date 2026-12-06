@@ -7,6 +7,7 @@ use App\Models\Cage;
 use App\Models\Egg;
 use App\Models\IncubationSetting;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -156,7 +157,9 @@ class BirdController extends Controller
 
     public function assign(Request $request, Bird $bird)
     {
-        $data = $request->validate(['cage_id' => ['required', 'exists:cages,id']]);
+        $data = $request->validate([
+            'cage_id' => ['required', Rule::exists('cages', 'id')->where('user_id', Auth::id())],
+        ]);
         $cage = Cage::findOrFail($data['cage_id']);
         $currentCage = $bird->currentCage()->first();
         if ($currentCage?->is($cage)) {
@@ -201,7 +204,7 @@ class BirdController extends Controller
         $speciesMutations = $this->speciesMutations($egg);
         $data = $request->validate([
             'name' => ['nullable', 'string', 'max:120', 'required_without:ring_number'],
-            'ring_number' => ['nullable', 'string', 'max:80', Rule::unique('birds')->ignore($bird), 'required_without:name'],
+            'ring_number' => ['nullable', 'string', 'max:80', Rule::unique('birds')->where('user_id', Auth::id())->ignore($bird), 'required_without:name'],
             'species' => ['required', Rule::in(array_keys($speciesMutations))],
             'color_mutations' => ['required', Rule::in($speciesMutations[$egg?->species ?? $request->input('species')] ?? [])],
             'gender' => ['required', Rule::in(['Male', 'Female', 'Baby Bird', 'Unknown'])],
@@ -209,9 +212,9 @@ class BirdController extends Controller
             'purchase_date' => ['nullable', 'date'],
             'health_status' => ['nullable', 'string', 'max:80'],
             'description' => ['nullable', 'string'],
-            'father_bird_id' => ['nullable', 'integer', Rule::exists('birds', 'id')->where('gender', 'Male')],
-            'mother_bird_id' => ['nullable', 'integer', Rule::exists('birds', 'id')->where('gender', 'Female')],
-            'egg_id' => ['nullable', 'integer', 'exists:eggs,id'],
+            'father_bird_id' => ['nullable', 'integer', Rule::exists('birds', 'id')->where('user_id', Auth::id())->where('gender', 'Male')],
+            'mother_bird_id' => ['nullable', 'integer', Rule::exists('birds', 'id')->where('user_id', Auth::id())->where('gender', 'Female')],
+            'egg_id' => ['nullable', 'integer', Rule::exists('eggs', 'id')->where('user_id', Auth::id())],
         ]);
 
         if ($bird) {

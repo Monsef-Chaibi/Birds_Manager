@@ -10,6 +10,7 @@
     'emptyLabel' => null,
     'id' => null,
     'targetId' => null,
+    'targetName' => null,
     'availableOnly' => false,
     'dropdown' => false,
     'disabled' => false,
@@ -32,8 +33,8 @@
             $label = $item->name ?: __('Unnamed bird');
             $detail = collect([
                 $item->ring_number ?: __('No ring'),
-                $item->species,
-                $item->gender,
+                __($item->species),
+                __($item->gender),
             ])->filter()->join(' · ');
         } else {
             $label = $item->name;
@@ -51,7 +52,7 @@
             'id' => (int) $item->id,
             'label' => $label,
             'detail' => $detail,
-            'search' => strtolower($label.' '.$detail),
+            'search' => strtolower($label.' '.$detail.' '.($kind === 'bird' ? $item->species : '')),
         ];
     })->values();
 
@@ -87,7 +88,7 @@
     </div>
 
     @if ($targetId)
-        <select id="{{ $targetId }}" hidden aria-hidden="true" tabindex="-1">
+        <select id="{{ $targetId }}" @if ($targetName) name="{{ $targetName }}" @endif hidden aria-hidden="true" tabindex="-1">
             @if ($displayEmptyLabel !== null)
                 <option value="" @selected($selectedIds === [])>{{ $displayEmptyLabel }}</option>
             @endif

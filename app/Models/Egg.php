@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCurrentUser;
 use Database\Factories\EggFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,6 +12,8 @@ use Illuminate\Support\Str;
 
 class Egg extends Model
 {
+    use BelongsToCurrentUser;
+
     /** @use HasFactory<EggFactory> */
     use HasFactory;
 
@@ -41,6 +45,21 @@ class Egg extends Model
         static::creating(function (Egg $egg): void {
             $egg->egg_number ??= 'EGG-'.Str::upper((string) Str::ulid());
         });
+    }
+
+    public function scopeWithEggGroupCounts(Builder $query): void
+    {
+        $query->addSelect([
+            'cage_eggs_count' => self::query()
+                ->selectRaw('count(*)')
+                ->from('eggs as cage_egg_records')
+                ->whereColumn('cage_egg_records.cage_id', 'eggs.cage_id'),
+            'pair_eggs_count' => self::query()
+                ->selectRaw('count(*)')
+                ->from('eggs as pair_egg_records')
+                ->whereColumn('pair_egg_records.father_bird_id', 'eggs.father_bird_id')
+                ->whereColumn('pair_egg_records.mother_bird_id', 'eggs.mother_bird_id'),
+        ]);
     }
 
     public function cage(): BelongsTo

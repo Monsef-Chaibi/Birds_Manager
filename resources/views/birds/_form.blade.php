@@ -1,6 +1,13 @@
+@php
+    $speciesLabels = collect(array_keys($speciesMutations))->mapWithKeys(fn ($species) => [$species => __($species)]);
+    $mutationLabels = collect($speciesMutations)
+        ->flatten()
+        ->unique()
+        ->mapWithKeys(fn ($mutation) => [$mutation => __($mutation)]);
+@endphp
 <form data-modal-form method="POST" action="{{ $bird->exists ? route('birds.update', $lockRelationships ? [$bird, 'lock_relationships' => 1] : $bird) : route('birds.store') }}"
     class="space-y-5"
-    x-data="{ species: @js(old('species', $bird->species ?: 'Canary')), mutation: @js(old('color_mutations', $bird->color_mutations ?: 'Normal')), mutations: @js($speciesMutations) }"
+    x-data="{ species: @js(old('species', $bird->species ?: 'Canary')), mutation: @js(old('color_mutations', $bird->color_mutations ?: 'Normal')), mutations: @js($speciesMutations), speciesLabels: @js($speciesLabels), mutationLabels: @js($mutationLabels) }"
     x-init="if (!mutations[species].includes(mutation)) mutation = mutations[species][0]">
     @csrf
     @if ($bird->exists)
@@ -24,14 +31,14 @@
             <div class="text-sm font-bold">
                 {{ __('Species') }}
                 <input type="hidden" name="species" value="{{ $egg->species }}">
-                <p class="mt-2 rounded-xl bg-slate-50 px-3 py-3 dark:bg-slate-800">{{ $egg->species }}</p>
+                <p class="mt-2 rounded-xl bg-slate-50 px-3 py-3 dark:bg-slate-800">{{ __($egg->species) }}</p>
             </div>
         @else
             <label class="text-sm font-bold">{{ __('Species') }}
                 <select required name="species" x-model="species" @change="mutation = mutations[species][0]"
                     class="mt-2 w-full rounded-xl border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
                     <template x-for="option in Object.keys(mutations)" :key="option">
-                        <option :value="option" x-text="option"></option>
+                        <option :value="option" x-text="speciesLabels[option] ?? option"></option>
                     </template>
                 </select>
                 <small data-error="species" class="mt-1 block text-xs text-rose-600"></small>
@@ -41,7 +48,7 @@
             <select required name="color_mutations" x-model="mutation"
                 class="mt-2 w-full rounded-xl border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
                 <template x-for="option in mutations[species]" :key="option">
-                    <option :value="option" x-text="option"></option>
+                    <option :value="option" x-text="mutationLabels[option] ?? option"></option>
                 </template>
             </select>
             <small data-error="color_mutations" class="mt-1 block text-xs text-rose-600"></small>

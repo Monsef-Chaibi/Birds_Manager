@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCurrentUser;
 use Database\Factories\BirdFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -12,6 +13,8 @@ use Illuminate\Support\Str;
 
 class Bird extends Model
 {
+    use BelongsToCurrentUser;
+
     /** @use HasFactory<BirdFactory> */
     use HasFactory;
 

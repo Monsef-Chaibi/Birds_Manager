@@ -5,6 +5,7 @@ namespace App\Livewire\Birds;
 use App\Models\Bird;
 use App\Models\Cage;
 use App\Models\IncubationSetting;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
@@ -97,12 +98,12 @@ class Index extends Component
     {
         return [
             'name' => ['nullable', 'string', 'max:120', 'required_without:ringNumber'],
-            'ringNumber' => ['nullable', 'string', 'max:80', Rule::unique('birds', 'ring_number'), 'required_without:name'],
+            'ringNumber' => ['nullable', 'string', 'max:80', Rule::unique('birds', 'ring_number')->where('user_id', Auth::id()), 'required_without:name'],
             'species' => ['required', Rule::in(array_keys($this->mutations()))],
             'colorMutation' => ['required', Rule::in(array_merge(...array_values($this->mutations())))],
             'gender' => ['required', Rule::in(['Male', 'Female', 'Baby Bird', 'Unknown'])],
-            'fatherBirdId' => ['nullable', 'integer', Rule::exists('birds', 'id')->where('gender', 'Male')],
-            'motherBirdId' => ['nullable', 'integer', Rule::exists('birds', 'id')->where('gender', 'Female')],
+            'fatherBirdId' => ['nullable', 'integer', Rule::exists('birds', 'id')->where('user_id', Auth::id())->where('gender', 'Male')],
+            'motherBirdId' => ['nullable', 'integer', Rule::exists('birds', 'id')->where('user_id', Auth::id())->where('gender', 'Female')],
             'dateOfBirth' => ['nullable', 'date'],
             'purchaseDate' => ['nullable', 'date'],
             'healthStatus' => ['required', 'string', 'max:80'],

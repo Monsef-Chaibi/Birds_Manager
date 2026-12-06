@@ -13,7 +13,7 @@
                         @method('PUT')
                         <div>
                             <label class="text-xs font-bold uppercase text-slate-500">{{ __('Species') }}</label>
-                            <p class="mt-2 font-bold">{{ $setting->species }}</p>
+                            <p class="mt-2 font-bold">{{ __($setting->species) }}</p>
                         </div>
                         <label class="text-sm font-bold">{{ __('Minimum days') }}
                             <input required type="number" min="1" max="100" name="minimum_days" value="{{ $setting->minimum_days }}" class="mt-2 w-full rounded-xl border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">

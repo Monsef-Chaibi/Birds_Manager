@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCurrentUser;
 use Database\Factories\BreedingPairFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -9,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class BreedingPair extends Model
 {
+    use BelongsToCurrentUser;
+
     /** @use HasFactory<BreedingPairFactory> */
     use HasFactory;
 

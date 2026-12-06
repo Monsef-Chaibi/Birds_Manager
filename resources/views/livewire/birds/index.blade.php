@@ -36,7 +36,7 @@
                     class="bm-control rounded-xl px-3 py-2.5 text-sm">
                     <option value="">{{ __('All species') }}</option>
                     @foreach ($speciesOptions as $option)
-                        <option value="{{ $option }}">{{ $option }}</option>
+                        <option value="{{ $option }}">{{ __($option) }}</option>
                     @endforeach
                 </select>
                 <div class="sm:col-span-2"><x-record-picker :items="$cages" kind="cage" label="Cage"
@@ -70,8 +70,8 @@
                         class="cursor-pointer hover:bg-emerald-50/50 dark:hover:bg-slate-800">
                         <td class="p-5 font-black">{{ $bird->name ?: '—' }}</td>
                         <td class="text-slate-500">{{ $bird->ring_number ?: '—' }}</td>
-                        <td>{{ $bird->species }}</td>
-                        <td>{{ $bird->color_mutations }}</td>
+                        <td>{{ __($bird->species) }}</td>
+                        <td>{{ __($bird->color_mutations) }}</td>
                         <td>{{ __($bird->gender) }}</td>
                         <td class="font-bold text-emerald-600">
                             {{ $bird->currentCage->first()?->name ?? __('Unassigned') }}</td>
@@ -134,7 +134,7 @@
                         <label class="text-sm font-bold">{{ __('Species') }}<select wire:model.live="species"
                                 class="mt-2 w-full rounded-2xl border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-slate-800">
                                 @foreach ($speciesOptions as $option)
-                                    <option value="{{ $option }}">{{ $option }}</option>
+                                    <option value="{{ $option }}">{{ __($option) }}</option>
                                 @endforeach
                             </select>
                             <small class="mt-1 block text-xs text-rose-600">
@@ -146,7 +146,7 @@
                                 wire:model="colorMutation"
                                 class="mt-2 w-full rounded-2xl border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-slate-800">
                                 @foreach ($this->mutations()[$species] as $option)
-                                    <option value="{{ $option }}">{{ $option }}</option>
+                                    <option value="{{ $option }}">{{ __($option) }}</option>
                                 @endforeach
                             </select>
                             <small class="mt-1 block text-xs text-rose-600">

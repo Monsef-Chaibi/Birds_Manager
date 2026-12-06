@@ -94,13 +94,19 @@
                     dayMaxEvents: 3,
                     direction: document.documentElement.dir,
                     locale: @js(app()->getLocale()),
-                    events: (info, success, failure) => Promise.all([
-                        fetch(`{{ route('calendar.events') }}?${params()}`).then(response => response
-                            .json()),
-                        fetch(
-                            `{{ route('feeding.events') }}?start=${encodeURIComponent(info.startStr)}&end=${encodeURIComponent(info.endStr)}`
-                        ).then(response => response.json()),
-                    ]).then(([activities, feeding]) => success([...activities, ...feeding])).catch(failure),
+                    events: (info, success, failure) => {
+                        const activityParams = params();
+                        activityParams.set('start', info.startStr);
+                        activityParams.set('end', info.endStr);
+
+                        Promise.all([
+                            fetch(`{{ route('calendar.events') }}?${activityParams}`).then(response => response
+                                .json()),
+                            fetch(
+                                `{{ route('feeding.events') }}?start=${encodeURIComponent(info.startStr)}&end=${encodeURIComponent(info.endStr)}`
+                            ).then(response => response.json()),
+                        ]).then(([activities, feeding]) => success([...activities, ...feeding])).catch(failure);
+                    },
                     headerToolbar: {
                         left: 'prev,next today',
                         center: 'title',

@@ -1,5 +1,5 @@
 <!doctype html>
-<html>
+<html lang="{{ app()->getLocale() }}" dir="{{ app()->isLocale('ar') ? 'rtl' : 'ltr' }}">
 
 <head>
     <style>
@@ -24,6 +24,11 @@
         body {
             font-family: "Playpen Sans", cursive;
             margin: 0;
+            direction: {{ app()->isLocale('ar') ? 'rtl' : 'ltr' }};
+        }
+
+        html[dir="rtl"] body {
+            font-family: "DejaVu Sans", sans-serif;
         }
 
         .sheet {
@@ -52,7 +57,6 @@
         }
 
         .site-name {
-            font-family: "Playpen Sans", cursive;
             font-weight: 700;
             font-size: 10px;
             margin-bottom: 1mm;
@@ -81,7 +85,6 @@
             border-radius: 999px;
             background: #E8F5E9;
             color: #1B5E20;
-            font-family: "Playpen Sans", cursive;
             font-weight: 700;
             font-size: 11px;
             padding: 1mm 2.5mm;
@@ -89,7 +92,6 @@
         }
 
         .meta {
-            font-family: "Playpen Sans", cursive;
             font-weight: 500;
             font-size: 7px;
             color: #4b6350;
@@ -97,7 +99,6 @@
         }
 
         .scan-instructions {
-            font-family: "Playpen Sans", cursive;
             font-size: 7px;
             line-height: 1.2;
             color: #4b6350;
@@ -126,8 +127,11 @@
                                     @if ($label['ring'])
                                         {{ __('Ring') }}: {{ $label['ring'] }} ·
                                     @endif
-                                    {{ $label['species'] }}
+                                    {{ __($label['species']) }}
                                 </div>
+                                @if ($label['birds'])
+                                    <div class="meta">{{ __('Birds') }}: {{ implode(' · ', $label['birds']) }}</div>
+                                @endif
                                 <p class="scan-instructions">
                                     {{ __('Scan this QR code to view details or edit this record.') }}</p>
                             </div>

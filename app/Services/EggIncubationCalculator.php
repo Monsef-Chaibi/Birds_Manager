@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\IncubationSetting;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 
 class EggIncubationCalculator
@@ -19,7 +20,10 @@ class EggIncubationCalculator
      */
     public function calculate(string $species, string $incubationStartDate): array
     {
-        $setting = IncubationSetting::query()->where('species', $species)->first();
+        $setting = IncubationSetting::query()
+            ->where('species', $species)
+            ->orderByRaw('CASE WHEN user_id = ? THEN 0 ELSE 1 END', [Auth::id() ?? 0])
+            ->first();
 
         if (! $setting) {
             throw ValidationException::withMessages([

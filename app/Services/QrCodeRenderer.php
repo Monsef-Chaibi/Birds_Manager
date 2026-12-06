@@ -49,7 +49,9 @@ class QrCodeRenderer
         }
 
         $width = $size + 60;
-        $footer = ! empty($details['ring']) ? 100 : 75;
+        $birdNames = $details['birds'] ?? [];
+        $hasBirds = is_array($birdNames) && $birdNames !== [];
+        $footer = 75 + (! empty($details['ring']) ? 25 : 0) + ($hasBirds ? 35 : 0);
         $height = $size + 60 + $footer;
 
         $canvas = imagecreatetruecolor($width, $height);
@@ -80,12 +82,80 @@ class QrCodeRenderer
             $drawText('Ring: '.$details['ring'], 17, $size + 130, $gray);
         }
 
+        if ($hasBirds) {
+            $y = $size + (! empty($details['ring']) ? 165 : 130);
+            $drawText(implode(' · ', $birdNames), 15, $y, $gray);
+        }
+
         ob_start();
         imagepng($canvas);
         $result = ob_get_clean();
 
         imagedestroy($canvas);
         imagedestroy($qrImage);
+
+        return $result;
+    }
+
+    public function svgWithLabel(string $url, array $details, int $size = 600): string
+    {
+        $birdNames = $details['birds'] ?? [];
+        $hasBirds = is_array($birdNames) && $birdNames !== [];
+        $hasRing = ! empty($details['ring']);
+        $footer = 75 + ($hasRing ? 25 : 0) + ($hasBirds ? 35 : 0);
+        $width = $size + 60;
+        $height = $size + 60 + $footer;
+        $namespace = 'http://www.w3.org/2000/svg';
+
+        $qrDocument = new \DOMDocument;
+        if (! $qrDocument->loadXML($this->svg($url, $size)->getString(), LIBXML_NONET) || ! $qrDocument->documentElement) {
+            throw new \RuntimeException('Could not create QR SVG.');
+        }
+
+        $document = new \DOMDocument('1.0', 'UTF-8');
+        $svg = $document->createElementNS($namespace, 'svg');
+        $svg->setAttribute('width', (string) $width);
+        $svg->setAttribute('height', (string) $height);
+        $svg->setAttribute('viewBox', "0 0 {$width} {$height}");
+        $document->appendChild($svg);
+
+        $drawText = function (string $text, int $fontSize, int $y, string $color) use ($document, $namespace, $svg, $width): void {
+            $textElement = $document->createElementNS($namespace, 'text');
+            $textElement->setAttribute('x', (string) ($width / 2));
+            $textElement->setAttribute('y', (string) $y);
+            $textElement->setAttribute('fill', $color);
+            $textElement->setAttribute('font-family', 'sans-serif');
+            $textElement->setAttribute('font-size', (string) $fontSize);
+            $textElement->setAttribute('font-weight', '700');
+            $textElement->setAttribute('text-anchor', 'middle');
+            $textElement->appendChild($document->createTextNode($text));
+            $svg->appendChild($textElement);
+        };
+
+        $drawText((string) $details['siteName'], 25, 42, '#1B5E20');
+
+        $qrSvg = $document->importNode($qrDocument->documentElement, true);
+        $qrSvg->setAttribute('x', '30');
+        $qrSvg->setAttribute('y', '60');
+        $qrSvg->setAttribute('width', (string) $size);
+        $qrSvg->setAttribute('height', (string) $size);
+        $svg->appendChild($qrSvg);
+
+        $drawText((string) $details['name'], 23, $size + 95, '#1B5E20');
+
+        if ($hasRing) {
+            $drawText('Ring: '.$details['ring'], 17, $size + 130, '#4B6350');
+        }
+
+        if ($hasBirds) {
+            $y = $size + ($hasRing ? 165 : 130);
+            $drawText(implode(' · ', $birdNames), 15, $y, '#4B6350');
+        }
+
+        $result = $document->saveXML($svg);
+        if ($result === false) {
+            throw new \RuntimeException('Could not render QR SVG label.');
+        }
 
         return $result;
     }

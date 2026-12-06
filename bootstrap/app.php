@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Middleware\EnsureBrowserAuthentication;
+use App\Http\Middleware\RestoreBrowserAuthentication;
 use App\Http\Middleware\SetLocale;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
@@ -17,7 +19,12 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('feeding:generate-occurrences')->dailyAt('00:10')->withoutOverlapping();
     })
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->trustProxies(at: '*');
+        $middleware->alias([
+            'browser.auth' => EnsureBrowserAuthentication::class,
+        ]);
         $middleware->web(append: [
+            RestoreBrowserAuthentication::class,
             SetLocale::class,
         ]);
     })

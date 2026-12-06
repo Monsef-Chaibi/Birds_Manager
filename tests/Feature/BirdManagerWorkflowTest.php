@@ -11,10 +11,12 @@ use App\Models\Bird;
 use App\Models\Cage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Tests\Feature\Concerns\AuthenticatesAsUser;
 use Tests\TestCase;
 
 class BirdManagerWorkflowTest extends TestCase
 {
+    use AuthenticatesAsUser;
     use RefreshDatabase;
 
     public function test_bird_modal_rejects_a_mutation_that_does_not_belong_to_the_species(): void
@@ -147,7 +149,36 @@ class BirdManagerWorkflowTest extends TestCase
         $this->assertCount(1, $cage->fresh()->currentBirds);
     }
 
-    public function test_cage_cards_show_assigned_birds_and_keep_the_details_modal(): void
+    public function test_new_cages_are_numbered_sequentially_from_one(): void
+    {
+        $this->get(route('cages.create'))
+            ->assertOk()
+            ->assertSee('value="C-01"', false)
+            ->assertSee('readonly', false);
+
+        $this->postJson(route('cages.store'), ['bird_ids' => []])
+            ->assertOk()
+            ->assertJsonPath('cage.name', 'C-01');
+        $this->postJson(route('cages.store'), [
+            'name' => 'Manually entered number',
+            'bird_ids' => [],
+        ])->assertOk()->assertJsonPath('cage.name', 'C-02');
+
+        $this->assertDatabaseHas('cages', ['name' => 'C-01']);
+        $this->assertDatabaseHas('cages', ['name' => 'C-02']);
+    }
+
+    public function test_cage_model_defaults_to_the_next_number_when_name_is_omitted(): void
+    {
+        Cage::create(['name' => 'C-12', 'capacity' => 10]);
+
+        $cage = Cage::create(['capacity' => 10]);
+
+        $this->assertSame('C-13', $cage->name);
+        $this->assertModelExists($cage);
+    }
+
+    public function test_cage_cards_compact_bird_previews_on_phones_and_keep_the_details_modal(): void
     {
         $cage = Cage::create([
             'name' => 'Display cage',
@@ -155,22 +186,90 @@ class BirdManagerWorkflowTest extends TestCase
             'location' => 'Window',
             'capacity' => 6,
         ]);
-        $bird = Bird::create([
-            'name' => 'Sunny',
-            'ring_number' => 'R-150',
-            'species' => 'Canary',
-            'color_mutations' => 'Normal',
-            'gender' => 'Female',
+        $birds = collect([
+            Bird::factory()->create(['name' => 'Sunny', 'ring_number' => 'R-150', 'species' => 'Canary']),
+            Bird::factory()->create(['name' => 'Robin', 'species' => 'Canary']),
+            Bird::factory()->create(['name' => 'Pip', 'species' => 'Canary']),
+            Bird::factory()->create(['name' => 'Wren', 'species' => 'Canary']),
         ]);
-        $cage->birds()->attach($bird->id, ['assigned_at' => now()]);
+        foreach ($birds as $bird) {
+            $cage->birds()->attach($bird->id, ['assigned_at' => now()]);
+        }
 
         Livewire::test(CagesIndex::class)
             ->assertSee('Display cage')
             ->assertSee('Flight cage')
             ->assertSee('Sunny')
             ->assertSee('R-150')
+            ->assertSee('hidden sm:flex', false)
+            ->assertSee('4')
+            ->assertSee('assigned')
+            ->assertSee('+1 more birds')
+            ->assertDontSee('Wren')
             ->assertSee('View details')
             ->assertSee(route('cages.show', [$cage, 'modal' => 1]), false);
+    }
+
+    public function test_cage_list_filters_by_a_current_bird_count_range_starting_at_zero(): void
+    {
+        $emptyCage = Cage::create(['name' => 'Empty cage', 'capacity' => 10]);
+        $singleBirdCage = Cage::create(['name' => 'Single bird cage', 'capacity' => 10]);
+        $doubleBirdCage = Cage::create(['name' => 'Double bird cage', 'capacity' => 10]);
+        $tripleBirdCage = Cage::create(['name' => 'Triple bird cage', 'capacity' => 10]);
+        $birds = Bird::factory()->count(7)->create(['species' => 'Canary']);
+
+        $emptyCage->birds()->attach($birds[0]->id, [
+            'assigned_at' => now()->subDay(),
+            'removed_at' => now(),
+        ]);
+        $singleBirdCage->birds()->attach($birds[1]->id, ['assigned_at' => now()]);
+        $doubleBirdCage->birds()->attach($birds[2]->id, ['assigned_at' => now()]);
+        $doubleBirdCage->birds()->attach($birds[3]->id, ['assigned_at' => now()]);
+        $tripleBirdCage->birds()->attach($birds[4]->id, ['assigned_at' => now()]);
+        $tripleBirdCage->birds()->attach($birds[5]->id, ['assigned_at' => now()]);
+        $tripleBirdCage->birds()->attach($birds[6]->id, ['assigned_at' => now()]);
+
+        Livewire::test(CagesIndex::class)
+            ->assertSee('Number of birds')
+            ->set('maxBirdCount', '2')
+            ->assertSee('Empty cage')
+            ->assertSee('Single bird cage')
+            ->assertSee('Double bird cage')
+            ->assertDontSee('Triple bird cage')
+            ->set('maxBirdCount', '0')
+            ->assertSee('Empty cage')
+            ->assertDontSee('Double bird cage')
+            ->assertDontSee('Single bird cage');
+    }
+
+    public function test_cage_list_filters_by_bird_type_and_combines_filters(): void
+    {
+        $canaryCage = Cage::create(['name' => 'Canary cage', 'capacity' => 10]);
+        $mixedCage = Cage::create(['name' => 'Mixed cage', 'capacity' => 10]);
+        $finchCage = Cage::create(['name' => 'Finch cage', 'capacity' => 10]);
+        $canaryBirds = Bird::factory()->count(2)->create(['species' => 'Canary']);
+        $finchBirds = Bird::factory()->count(2)->create(['species' => 'Gouldian Finch']);
+
+        $canaryCage->birds()->attach($canaryBirds[0]->id, ['assigned_at' => now()]);
+        $mixedCage->birds()->attach($canaryBirds[1]->id, ['assigned_at' => now()]);
+        $mixedCage->birds()->attach($finchBirds[0]->id, ['assigned_at' => now()]);
+        $finchCage->birds()->attach($finchBirds[1]->id, ['assigned_at' => now()]);
+
+        Livewire::test(CagesIndex::class)
+            ->assertSee('Bird type')
+            ->set('birdType', 'Gouldian Finch')
+            ->assertSee('Mixed cage')
+            ->assertSee('Finch cage')
+            ->assertDontSee('Canary cage')
+            ->set('maxBirdCount', '1')
+            ->assertSee('Finch cage')
+            ->assertDontSee('Mixed cage')
+            ->call('clearFilters')
+            ->assertSet('birdType', '')
+            ->assertSet('maxBirdCount', '')
+            ->assertSee('Canary cage')
+            ->assertSee('Mixed cage')
+            ->assertSee('Finch cage');
     }
 
     public function test_livewire_cage_activity_and_note_forms_store_records(): void
@@ -185,12 +284,13 @@ class BirdManagerWorkflowTest extends TestCase
 
         Livewire::test(CagesIndex::class)
             ->call('openCreateModal')
-            ->set('name', 'C-100')
+            ->assertSet('name', 'C-01')
+            ->assertSee('readonly', false)
             ->set('selectedBirdIds', [$bird->id])
             ->call('saveCage')
             ->assertHasNoErrors();
 
-        $cage = Cage::where('name', 'C-100')->firstOrFail();
+        $cage = Cage::where('name', 'C-01')->firstOrFail();
 
         Livewire::test(ActivitiesIndex::class)
             ->call('openCreateModal')
@@ -341,6 +441,167 @@ class BirdManagerWorkflowTest extends TestCase
             ->assertHasErrors('endsAt');
 
         $this->assertDatabaseMissing('activities', ['title' => 'Invalid date range']);
+    }
+
+    public function test_livewire_activity_form_creates_weekly_occurrences_for_selected_days(): void
+    {
+        Livewire::test(ActivitiesIndex::class)
+            ->call('openCreateModal')
+            ->assertSee('wire:model.live="recurrenceType"', false)
+            ->set('title', 'Weekly care')
+            ->set('startsAt', '2030-03-11T09:00')
+            ->set('endsAt', '2030-03-11T10:00')
+            ->set('recurrenceType', 'weekly')
+            ->set('weekdays', [1, 3])
+            ->set('endsOn', '2030-03-20')
+            ->call('saveActivity')
+            ->assertHasNoErrors();
+
+        $activity = Activity::where('title', 'Weekly care')->firstOrFail();
+
+        $this->assertSame('weekly', $activity->recurrence_type);
+        $this->assertSame([1, 3], $activity->weekdays);
+        $this->assertSame('2030-03-20', $activity->ends_on->toDateString());
+        $this->assertDatabaseCount('activity_day_statuses', 4);
+    }
+
+    public function test_weekly_activity_events_show_only_selected_dates_and_track_each_occurrence_status(): void
+    {
+        $this->postJson(route('activities.store'), [
+            'title' => 'Weekly care',
+            'starts_at' => '2030-03-11 09:00:00',
+            'ends_at' => '2030-03-11 10:00:00',
+            'recurrence_type' => 'weekly',
+            'weekdays' => [1, 3],
+            'ends_on' => '2030-03-20',
+        ])->assertOk();
+
+        $activity = Activity::where('title', 'Weekly care')->firstOrFail();
+        $this->postJson(route('activities.complete', $activity), [
+            'activity_date' => '2030-03-13',
+        ])->assertOk();
+
+        $events = $this->getJson(route('calendar.events', [
+            'start' => '2030-03-11',
+            'end' => '2030-03-21',
+        ]))->assertOk()->json();
+
+        $this->assertSame([
+            '2030-03-11',
+            '2030-03-13',
+            '2030-03-18',
+            '2030-03-20',
+        ], collect($events)->map(fn (array $event): string => substr($event['start'], 0, 10))->all());
+        $this->assertSame('Completed', $events[1]['extendedProps']['status']);
+        $this->assertSame('Pending', $events[0]['extendedProps']['status']);
+
+        $rangeEvents = $this->getJson(route('calendar.events', [
+            'start' => '2030-03-13',
+            'end' => '2030-03-20',
+        ]))->assertOk()->json();
+
+        $this->assertSame([
+            '2030-03-13',
+            '2030-03-18',
+        ], collect($rangeEvents)->map(fn (array $event): string => substr($event['start'], 0, 10))->all());
+    }
+
+    public function test_monthly_activity_repeats_on_the_start_day_or_month_end_when_needed(): void
+    {
+        $this->postJson(route('activities.store'), [
+            'title' => 'Monthly care',
+            'starts_at' => '2030-01-31 09:00:00',
+            'recurrence_type' => 'monthly',
+            'ends_on' => '2030-03-31',
+        ])->assertOk();
+
+        $events = $this->getJson(route('calendar.events', [
+            'start' => '2030-01-01',
+            'end' => '2030-04-01',
+        ]))->assertOk()->json();
+
+        $this->assertSame([
+            '2030-01-31',
+            '2030-02-28',
+            '2030-03-31',
+        ], collect($events)->map(fn (array $event): string => substr($event['start'], 0, 10))->all());
+    }
+
+    public function test_repeating_activity_requires_a_weekday_and_end_date(): void
+    {
+        $this->postJson(route('activities.store'), [
+            'title' => 'Incomplete repeat',
+            'starts_at' => '2030-03-11 09:00:00',
+            'recurrence_type' => 'weekly',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['weekdays', 'ends_on']);
+
+        Livewire::test(ActivitiesIndex::class)
+            ->call('openCreateModal')
+            ->set('title', 'Incomplete livewire repeat')
+            ->set('recurrenceType', 'weekly')
+            ->call('saveActivity')
+            ->assertHasErrors(['weekdays', 'endsOn']);
+
+        $this->assertDatabaseMissing('activities', ['title' => 'Incomplete repeat']);
+        $this->assertDatabaseMissing('activities', ['title' => 'Incomplete livewire repeat']);
+    }
+
+    public function test_weekly_activity_can_end_on_its_start_date(): void
+    {
+        $this->postJson(route('activities.store'), [
+            'title' => 'One-day weekly activity',
+            'starts_at' => '2030-03-11 09:00:00',
+            'recurrence_type' => 'weekly',
+            'weekdays' => [1],
+            'ends_on' => '2030-03-11',
+        ])->assertOk();
+
+        $activity = Activity::where('title', 'One-day weekly activity')->firstOrFail();
+
+        $this->assertSame(
+            ['2030-03-11'],
+            $activity->dailyStatuses
+                ->map(fn ($status): string => $status->activity_date->toDateString())
+                ->all(),
+        );
+    }
+
+    public function test_repeating_activities_cannot_span_multiple_days(): void
+    {
+        $this->postJson(route('activities.store'), [
+            'title' => 'Multi-day repeat',
+            'starts_at' => '2030-01-31 09:00:00',
+            'ends_at' => '2030-02-01 09:00:00',
+            'recurrence_type' => 'monthly',
+            'ends_on' => '2030-03-31',
+        ])->assertUnprocessable()->assertJsonValidationErrors('ends_at');
+
+        Livewire::test(ActivitiesIndex::class)
+            ->call('openCreateModal')
+            ->set('title', 'Multi-day livewire repeat')
+            ->set('startsAt', '2030-01-31T09:00')
+            ->set('endsAt', '2030-02-01T09:00')
+            ->set('recurrenceType', 'monthly')
+            ->set('endsOn', '2030-03-31')
+            ->call('saveActivity')
+            ->assertHasErrors('endsAt');
+
+        $this->assertDatabaseMissing('activities', ['title' => 'Multi-day repeat']);
+        $this->assertDatabaseMissing('activities', ['title' => 'Multi-day livewire repeat']);
+    }
+
+    public function test_weekly_activity_requires_a_selected_weekday_before_its_end_date(): void
+    {
+        $this->postJson(route('activities.store'), [
+            'title' => 'No scheduled weekday',
+            'starts_at' => '2030-03-11 09:00:00',
+            'recurrence_type' => 'weekly',
+            'weekdays' => [3],
+            'ends_on' => '2030-03-11',
+        ])->assertUnprocessable()->assertJsonValidationErrors('weekdays');
+
+        $this->assertDatabaseMissing('activities', ['title' => 'No scheduled weekday']);
     }
 
     public function test_activity_can_link_multiple_birds_and_cages(): void

@@ -9,7 +9,9 @@ use App\Models\Egg;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ActivityController extends Controller
 {
@@ -138,11 +140,11 @@ class ActivityController extends Controller
     public function complete(Request $request, Activity $activity)
     {
         $data = $request->validate([
-            'activity_date' => [Rule::requiredIf($activity->isMultiDay()), 'nullable', 'date_format:Y-m-d'],
+            'activity_date' => [Rule::requiredIf($activity->usesDailyStatuses()), 'nullable', 'date_format:Y-m-d'],
             'status' => ['nullable', Rule::in(['Pending', 'Completed'])],
         ]);
 
-        if ($activity->isMultiDay()) {
+        if ($activity->usesDailyStatuses()) {
             $activity->setDailyStatus($data['activity_date'], $data['status'] ?? 'Completed');
             $message = __('Activity day status updated.');
         } else {
@@ -170,12 +172,40 @@ class ActivityController extends Controller
         $dayStatus = $activityDate
             ? $activity->dailyStatuses()->whereDate('activity_date', $activityDate)->firstOrFail()
             : null;
+        $occurrenceStartsAt = $activity->starts_at;
+        $occurrenceEndsAt = $activity->ends_at;
 
-        return view('activities._details', compact('activity', 'activityDate', 'dayStatus'));
+        if ($activityDate && $activity->isRecurring()) {
+            $occurrenceStartsAt = CarbonImmutable::parse($activityDate.' '.$activity->starts_at->format('H:i:s'));
+            $occurrenceEndsAt = $activity->ends_at
+                ? CarbonImmutable::parse($activityDate.' '.$activity->ends_at->format('H:i:s'))
+                : null;
+        }
+
+        return view('activities._details', compact('activity', 'activityDate', 'dayStatus', 'occurrenceStartsAt', 'occurrenceEndsAt'));
     }
 
     public function events(Request $request)
     {
+        $filters = $request->validate([
+            'start' => ['nullable', 'date'],
+            'end' => ['nullable', 'date'],
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date'],
+        ]);
+        $rangeStart = isset($filters['start']) ? CarbonImmutable::parse($filters['start'])->startOfDay() : null;
+        $rangeEnd = isset($filters['end']) ? CarbonImmutable::parse($filters['end'])->subMicrosecond()->startOfDay() : null;
+
+        if (isset($filters['date_from'])) {
+            $dateFrom = CarbonImmutable::parse($filters['date_from'])->startOfDay();
+            $rangeStart = $rangeStart === null ? $dateFrom : $rangeStart->max($dateFrom);
+        }
+
+        if (isset($filters['date_to'])) {
+            $dateTo = CarbonImmutable::parse($filters['date_to'])->startOfDay();
+            $rangeEnd = $rangeEnd === null ? $dateTo : $rangeEnd->min($dateTo);
+        }
+
         $activities = Activity::with(['birds', 'cages'])
             ->with('dailyStatuses')
             ->when($request->type, fn ($query, $type) => $query->where('type', $type))
@@ -183,10 +213,11 @@ class ActivityController extends Controller
             ->when($request->cage_id, fn ($query, $cageId) => $query->whereHas('cages', fn ($cages) => $cages->whereKey($cageId)))
             ->when($request->date_from, fn ($query, $date) => $query->where(fn ($activities) => $activities
                 ->whereDate('ends_at', '>=', $date)
-                ->orWhere(fn ($activities) => $activities->whereNull('ends_at')->whereDate('starts_at', '>=', $date))))
+                ->orWhere(fn ($activities) => $activities->whereNull('ends_at')->whereDate('starts_at', '>=', $date))
+                ->orWhere(fn ($activities) => $activities->whereIn('recurrence_type', ['weekly', 'monthly'])->whereDate('ends_on', '>=', $date))))
             ->when($request->date_to, fn ($query, $date) => $query->whereDate('starts_at', '<=', $date))
             ->get()
-            ->flatMap(fn (Activity $activity) => $this->eventsForActivity($activity))
+            ->flatMap(fn (Activity $activity) => $this->eventsForActivity($activity, $rangeStart, $rangeEnd))
             ->when($request->status, fn (Collection $events, string $status) => $events
                 ->filter(fn (array $event): bool => $event['extendedProps']['status'] === $status))
             ->values();
@@ -235,17 +266,70 @@ class ActivityController extends Controller
 
     private function validated(Request $request): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'title' => ['required', 'string', 'max:160'],
             'starts_at' => ['required', 'date'],
             'ends_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
+            'recurrence_type' => ['nullable', Rule::in(['none', 'weekly', 'monthly'])],
+            'weekdays' => ['nullable', 'array'],
+            'weekdays.*' => ['integer', 'distinct', 'between:1,7'],
+            'ends_on' => ['nullable', 'date_format:Y-m-d'],
             'bird_ids' => ['nullable', 'array'],
-            'bird_ids.*' => ['integer', 'distinct', 'exists:birds,id'],
+            'bird_ids.*' => ['integer', 'distinct', Rule::exists('birds', 'id')->where('user_id', Auth::id())],
             'cage_ids' => ['nullable', 'array'],
-            'cage_ids.*' => ['integer', 'distinct', 'exists:cages,id'],
-            'bird_id' => ['nullable', 'exists:birds,id'],
-            'cage_id' => ['nullable', 'exists:cages,id'],
+            'cage_ids.*' => ['integer', 'distinct', Rule::exists('cages', 'id')->where('user_id', Auth::id())],
+            'bird_id' => ['nullable', Rule::exists('birds', 'id')->where('user_id', Auth::id())],
+            'cage_id' => ['nullable', Rule::exists('cages', 'id')->where('user_id', Auth::id())],
         ]);
+        $data['recurrence_type'] ??= 'none';
+        $data['weekdays'] = $data['recurrence_type'] === 'weekly'
+            ? array_values(array_map('intval', $data['weekdays'] ?? []))
+            : [];
+        $data['ends_on'] = $data['recurrence_type'] === 'none' ? null : ($data['ends_on'] ?? null);
+
+        $scheduleErrors = [];
+
+        if ($data['recurrence_type'] !== 'none' && $data['ends_on'] === null) {
+            $scheduleErrors['ends_on'] =
+                __('Please select an end date for repeating activities.');
+        }
+
+        if ($data['recurrence_type'] === 'weekly' && $data['weekdays'] === []) {
+            $scheduleErrors['weekdays'] = __('Select at least one weekday.');
+        }
+
+        if ($scheduleErrors !== []) {
+            throw ValidationException::withMessages($scheduleErrors);
+        }
+
+        if ($data['recurrence_type'] !== 'none'
+            && CarbonImmutable::parse($data['ends_on'])->startOfDay()->lt(CarbonImmutable::parse($data['starts_at'])->startOfDay())) {
+            throw ValidationException::withMessages([
+                'ends_on' => __('The repeat end date must be on or after the start date.'),
+            ]);
+        }
+
+        if ($data['recurrence_type'] !== 'none' && isset($data['ends_at'])
+            && CarbonImmutable::parse($data['starts_at'])->toDateString() !== CarbonImmutable::parse($data['ends_at'])->toDateString()) {
+            throw ValidationException::withMessages([
+                'ends_at' => __('Repeating activities must be single-day.'),
+            ]);
+        }
+
+        $schedule = new Activity([
+            'starts_at' => $data['starts_at'],
+            'recurrence_type' => $data['recurrence_type'],
+            'weekdays' => $data['weekdays'],
+            'ends_on' => $data['ends_on'],
+        ]);
+
+        if ($data['recurrence_type'] === 'weekly' && $schedule->occurrenceDatesBetween()->isEmpty()) {
+            throw ValidationException::withMessages([
+                'weekdays' => __('Select a weekday that occurs before the repeat end date.'),
+            ]);
+        }
+
+        return $data;
     }
 
     /**
@@ -292,8 +376,47 @@ class ActivityController extends Controller
     /**
      * @return Collection<int, array<string, mixed>>
      */
-    private function eventsForActivity(Activity $activity): Collection
-    {
+    private function eventsForActivity(
+        Activity $activity,
+        ?CarbonImmutable $rangeStart = null,
+        ?CarbonImmutable $rangeEnd = null,
+    ): Collection {
+        if ($activity->isRecurring()) {
+            return $activity->occurrenceDatesBetween($rangeStart, $rangeEnd)
+                ->map(function (string $date) use ($activity): array {
+                    $startsAt = CarbonImmutable::parse($date.' '.$activity->starts_at->format('H:i:s'));
+                    $endsAt = $activity->ends_at
+                        ? CarbonImmutable::parse($date.' '.$activity->ends_at->format('H:i:s'))
+                        : null;
+                    $dayStatus = $activity->dailyStatuses->first(
+                        fn ($status): bool => $status->activity_date->toDateString() === $date,
+                    );
+                    $status = $dayStatus?->status ?? 'Pending';
+                    $color = $this->colorForOccurrence($status, $startsAt);
+
+                    return [
+                        'id' => "activity-{$activity->id}-{$date}",
+                        'title' => $activity->title,
+                        'start' => $startsAt->toIso8601String(),
+                        'end' => $endsAt?->toIso8601String(),
+                        'backgroundColor' => $color,
+                        'borderColor' => $color,
+                        'editable' => false,
+                        'startEditable' => false,
+                        'durationEditable' => false,
+                        'extendedProps' => [
+                            'activityId' => $activity->id,
+                            'activityDate' => $date,
+                            'status' => $status,
+                            'type' => $activity->type,
+                            'description' => $activity->description,
+                            'birds' => $activity->birds->pluck('name')->filter()->values(),
+                            'cages' => $activity->cages->pluck('name')->values(),
+                        ],
+                    ];
+                });
+        }
+
         if (! $activity->isMultiDay()) {
             return collect([[
                 'id' => $activity->id,
@@ -352,5 +475,18 @@ class ActivityController extends Controller
         }
 
         return CarbonImmutable::parse($date)->endOfDay()->isBefore(now()) ? '#dc2626' : '#facc15';
+    }
+
+    private function colorForOccurrence(string $status, CarbonImmutable $startsAt): string
+    {
+        if ($status === 'Completed') {
+            return '#16a34a';
+        }
+
+        if ($status === 'Cancelled') {
+            return '#64748b';
+        }
+
+        return $startsAt->isPast() ? '#dc2626' : '#facc15';
     }
 }

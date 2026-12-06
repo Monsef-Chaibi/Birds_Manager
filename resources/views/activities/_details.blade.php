@@ -1,11 +1,11 @@
 <div class="space-y-5">
     <div>
-        <p class="text-xs font-bold uppercase tracking-widest text-emerald-600">{{ $activity->type }}</p>
+        <p class="text-xs font-bold uppercase tracking-widest text-emerald-600">{{ __($activity->type) }}</p>
         <h3 class="mt-1 text-xl font-black">{{ $activity->title }}</h3>
         <p class="mt-2 text-sm text-slate-500">
-            {{ $activity->starts_at->translatedFormat('l, M j, Y · g:i A') }}
-            @if ($activity->ends_at)
-                – {{ $activity->ends_at->translatedFormat($activity->isMultiDay() ? 'M j, Y · g:i A' : 'g:i A') }}
+            {{ $occurrenceStartsAt->translatedFormat(app()->isLocale('ar') ? 'l، j F Y · g:i a' : 'l, M j, Y · g:i A') }}
+            @if ($occurrenceEndsAt)
+                – {{ $occurrenceEndsAt->translatedFormat($activity->isMultiDay() ? (app()->isLocale('ar') ? 'j F Y · g:i a' : 'M j, Y · g:i A') : (app()->isLocale('ar') ? 'g:i a' : 'g:i A')) }}
             @endif
         </p>
     </div>
@@ -16,10 +16,10 @@
 
     @if ($dayStatus)
         <div class="flex items-center justify-between rounded-2xl bg-slate-50 p-3 text-sm dark:bg-slate-800">
-            <span>{{ $dayStatus->activity_date->translatedFormat('l, M j, Y') }}</span>
+            <span>{{ $dayStatus->activity_date->translatedFormat(app()->isLocale('ar') ? 'l، j F Y' : 'l, M j, Y') }}</span>
             <b>{{ __($dayStatus->status) }}</b>
         </div>
-    @elseif ($activity->isMultiDay())
+    @elseif ($activity->usesDailyStatuses())
         <p class="rounded-2xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
             {{ __('Complete each date separately by selecting its calendar entry.') }}
         </p>
@@ -51,7 +51,7 @@
                     {{ $dayStatus->status === 'Completed' ? __('Mark day pending') : __('Complete this day') }}
                 </button>
             </form>
-        @elseif (! $activity->isMultiDay() && $activity->status !== 'Completed')
+        @elseif (! $activity->usesDailyStatuses() && $activity->status !== 'Completed')
             <form data-ajax-form method="POST" action="{{ route('activities.complete', $activity) }}">
                 @csrf
                 <button class="rounded-xl bg-emerald-500 px-4 py-2 text-sm font-bold text-white">{{ __('Mark completed') }}</button>

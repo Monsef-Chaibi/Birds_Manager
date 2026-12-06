@@ -20,7 +20,7 @@
             @forelse ($cage->currentBirds as $bird)
                 <a href="{{ route('birds.show', $bird) }}" class="flex items-center gap-3 border-t py-4 dark:border-slate-800">
                     <span class="grid h-9 w-9 place-items-center rounded-xl bg-emerald-100 text-emerald-700">✦</span>
-                    <span><b>{{ $bird->name ?: __('Unnamed bird') }}</b><small class="block text-slate-400">{{ $bird->species }} · #{{ $bird->ring_number ?: __('No ring') }}</small></span>
+                    <span><b>{{ $bird->name ?: __('Unnamed bird') }}</b><small class="block text-slate-400">{{ __($bird->species) }} · #{{ $bird->ring_number ?: __('No ring') }}</small></span>
                 </a>
             @empty
                 <p class="py-8 text-sm text-slate-500">{{ __('No birds assigned yet.') }}</p>
@@ -31,7 +31,7 @@
             @forelse ($cage->activities as $activity)
                 <div class="border-t py-4 dark:border-slate-800">
                     <b>{{ $activity->title }}</b>
-                    <p class="text-sm text-slate-500">{{ $activity->starts_at->translatedFormat('M j, Y g:i A') }} · {{ __($activity->status) }}</p>
+                    <p class="text-sm text-slate-500">{{ $activity->starts_at->translatedFormat(app()->isLocale('ar') ? 'j F Y g:i a' : 'M j, Y g:i A') }} · {{ __($activity->status) }}</p>
                     <p class="mt-1 text-xs text-emerald-600">{{ __('Birds:') }} {{ $activity->birds->pluck('name')->filter()->join(', ') ?: __('None') }}</p>
                 </div>
             @empty

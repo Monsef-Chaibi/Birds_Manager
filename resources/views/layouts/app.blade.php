@@ -155,10 +155,10 @@
 
 <body class="min-h-screen bg-[#E8F5E9]/40 text-[#1B5E20] antialiased dark:bg-slate-950 dark:text-slate-100">
     <div class="min-h-screen md:flex">
-        <div x-show="sidebar" x-transition.opacity class="fixed inset-0 z-30 bg-slate-950/40 md:hidden"
+        <div x-cloak x-show="sidebar" x-transition.opacity class="fixed inset-0 z-30 bg-slate-950/40 md:hidden"
             @click="sidebar=false"></div>
-        <aside x-bind:class="sidebar ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full md:translate-x-0'"
-            class="fixed inset-y-0 start-0 z-40 w-72 shrink-0 border-e border-[#A5D6A7] bg-white p-5 transition-transform duration-300 dark:border-slate-800 dark:bg-[#1B5E20] md:static md:block md:translate-x-0 rtl:md:translate-x-0">
+        <aside x-cloak x-bind:class="sidebar ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full md:translate-x-0'"
+            class="fixed inset-y-0 start-0 z-40 w-72 shrink-0 border-e border-[#A5D6A7] bg-white p-5 transition-transform duration-300 dark:border-slate-800 dark:bg-[#1B5E20] md:sticky md:inset-y-auto md:top-0 md:h-screen md:self-start md:overflow-y-auto md:block md:translate-x-0 rtl:md:translate-x-0">
             <div class="flex items-center justify-between">
                 <a href="{{ route('dashboard') }}"
                     class="flex items-center gap-3 text-lg font-black tracking-tight"><span
@@ -169,12 +169,21 @@
             <p class="mb-4 mt-10 px-3 text-[10px] font-black uppercase tracking-[.2em] text-slate-400">
                 {{ __('Workspace') }}</p>
             <nav class="space-y-1">
-                @foreach ([['dashboard', 'Overview', 'layout-dashboard'], ['birds.index', 'Birds', 'bird'], ['cages.index', 'Cages', 'warehouse'], ['eggs.index', 'Egg Management', 'egg'], ['feeding-programs.index', 'Feeding Programs', 'utensils'], ['calendar', 'Calendar', 'calendar-days'], ['activities.index', 'Activities', 'check-check'], ['notes.index', 'Notes', 'notebook-pen'], ['qr.index', 'QR Codes', 'qr-code'], ['incubation-settings.index', 'Incubation Settings', 'settings-2']] as [$route, $label, $icon])
+                @foreach ([['dashboard', 'Overview', 'layout-dashboard'], ['birds.index', 'Birds', 'bird'], ['cages.index', 'Cages', 'warehouse'], ['eggs.index', 'Egg Management', 'egg'], ['feeding-programs.index', 'Feeding Programs', 'utensils'], ['calendar', 'Calendar', 'calendar-days'], ['activities.index', 'Activities', 'check-check'], ['notes.index', 'Notes', 'notebook-pen'], ['qr.index', 'QR Codes', 'qr-code'], ['incubation-settings.index', 'Incubation Settings', 'settings-2'], ['settings', 'Settings', 'monitor-smartphone']] as [$route, $label, $icon])
                     <a href="{{ route($route) }}"
                         class="flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-bold transition {{ request()->routeIs($route) ? 'bg-[#E8F5E9] text-[#1B5E20] dark:bg-green-500/10 dark:text-green-300' : 'text-slate-500 hover:bg-[#E8F5E9] dark:hover:bg-slate-800' }}"><i
                             data-lucide="{{ $icon }}" class="h-[18px] w-[18px]"></i>{{ __($label) }}</a>
                 @endforeach
             </nav>
+            <div class="mt-8 border-t border-[#A5D6A7] pt-5 dark:border-slate-700">
+                <p class="truncate px-3 text-xs font-semibold text-slate-500 dark:text-slate-300">{{ auth()->user()->email }}</p>
+                <form method="POST" action="{{ route('logout') }}" class="mt-3">
+                    @csrf
+                    <button type="submit" class="w-full rounded-xl px-3 py-2 text-start text-sm font-bold text-slate-500 transition hover:bg-rose-50 hover:text-rose-700 dark:text-slate-300 dark:hover:bg-rose-950 dark:hover:text-rose-300">
+                        {{ __('Log out') }}
+                    </button>
+                </form>
+            </div>
             <div class="mt-10 rounded-3xl bg-[#E8F5E9] p-4 dark:bg-green-500/10">
                 <p class="text-sm font-black text-[#1B5E20] dark:text-green-200">{{ __('A calmer routine') }}</p>
                 <p class="mt-1 text-xs leading-5 text-slate-500 dark:text-green-100/70">

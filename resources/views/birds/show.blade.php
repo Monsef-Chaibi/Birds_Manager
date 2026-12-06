@@ -2,7 +2,7 @@
 @section('content')
     <div class="flex flex-wrap items-start justify-between gap-4">
         <div>
-            <p class="text-sm text-slate-500">{{ $bird->species }} · #{{ $bird->ring_number }}</p>
+            <p class="text-sm text-slate-500">{{ __($bird->species) }} · #{{ $bird->ring_number }}</p>
             <div class="mt-2 flex gap-2">
                 <span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">{{ __($bird->health_status) }}</span>
                 <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">{{ __($bird->gender ?: 'Gender unknown') }}</span>
@@ -79,11 +79,11 @@
             <dl class="mt-8 space-y-3 border-t pt-5 text-sm dark:border-slate-800">
                 <div class="flex justify-between">
                     <dt class="text-slate-500">{{ __('Color') }}</dt>
-                    <dd class="font-bold">{{ $bird->color_mutations ?: '—' }}</dd>
+                    <dd class="font-bold">{{ __($bird->color_mutations ?: '—') }}</dd>
                 </div>
                 <div class="flex justify-between">
                     <dt class="text-slate-500">{{ __('Born') }}</dt>
-                    <dd class="font-bold">{{ $bird->date_of_birth?->translatedFormat('M j, Y') ?: '—' }}</dd>
+                    <dd class="font-bold">{{ $bird->date_of_birth?->translatedFormat(app()->isLocale('ar') ? 'j F Y' : 'M j, Y') ?: '—' }}</dd>
                 </div>
             </dl>
         </section>
@@ -99,7 +99,7 @@
                 <div class="border-t py-4 dark:border-slate-800">
                     <div class="flex justify-between">
                         <b>{{ $activity->title }}</b>
-                        <small class="text-slate-400">{{ $activity->starts_at->translatedFormat('M j, Y g:i A') }}</small>
+                        <small class="text-slate-400">{{ $activity->starts_at->translatedFormat(app()->isLocale('ar') ? 'j F Y g:i a' : 'M j, Y g:i A') }}</small>
                     </div>
                     <p class="text-sm text-slate-500">{{ $activity->description ?: __($activity->type) }}</p>
                 </div>

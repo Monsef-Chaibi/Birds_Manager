@@ -2,18 +2,43 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCurrentUser;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonPeriod;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 
 class Activity extends Model
 {
-    protected $fillable = ['title', 'description', 'type', 'starts_at', 'ends_at', 'bird_id', 'cage_id', 'status', 'reminder_at'];
+    use BelongsToCurrentUser;
 
-    protected $casts = ['starts_at' => 'datetime', 'ends_at' => 'datetime', 'reminder_at' => 'datetime'];
+    protected $fillable = [
+        'title',
+        'description',
+        'type',
+        'starts_at',
+        'ends_at',
+        'bird_id',
+        'cage_id',
+        'status',
+        'reminder_at',
+        'recurrence_type',
+        'weekdays',
+        'ends_on',
+    ];
+
+    protected $casts = [
+        'starts_at' => 'datetime',
+        'ends_at' => 'datetime',
+        'reminder_at' => 'datetime',
+        'weekdays' => 'array',
+        'ends_on' => 'date',
+    ];
 
     public function bird(): BelongsTo
     {
@@ -46,10 +71,99 @@ class Activity extends Model
             && $this->starts_at->toDateString() !== $this->ends_at->toDateString();
     }
 
+    public function isRecurring(): bool
+    {
+        return in_array($this->recurrence_type, ['weekly', 'monthly'], true);
+    }
+
+    public function usesDailyStatuses(): bool
+    {
+        return $this->isMultiDay() || $this->isRecurring();
+    }
+
+    /**
+     * @return Collection<int, string>
+     */
+    public function occurrenceDatesBetween(?CarbonImmutable $from = null, ?CarbonImmutable $until = null): Collection
+    {
+        if (! $this->isRecurring() || $this->starts_at === null || $this->ends_on === null) {
+            return collect();
+        }
+
+        $seriesStart = $this->starts_at->toImmutable()->startOfDay();
+        $seriesEnd = $this->ends_on->toImmutable()->startOfDay();
+        $rangeStart = $from === null ? $seriesStart : $from->startOfDay()->max($seriesStart);
+        $rangeEnd = $until === null ? $seriesEnd : $until->startOfDay()->min($seriesEnd);
+
+        if ($rangeStart->gt($rangeEnd)) {
+            return collect();
+        }
+
+        $weekdays = collect($this->weekdays ?? [])
+            ->map(fn ($weekday): int => (int) $weekday)
+            ->all();
+        $dates = collect();
+
+        for ($date = $rangeStart; $date->lte($rangeEnd); $date = $date->addDay()) {
+            $isOccurrence = match ($this->recurrence_type) {
+                'weekly' => in_array($date->dayOfWeekIso, $weekdays, true),
+                'monthly' => $date->day === min($seriesStart->day, $date->daysInMonth),
+                default => false,
+            };
+
+            if ($isOccurrence) {
+                $dates->push($date->toDateString());
+            }
+        }
+
+        return $dates;
+    }
+
     public function syncDailyStatuses(): void
     {
         DB::transaction(function (): void {
             $activity = self::query()->lockForUpdate()->findOrFail($this->getKey());
+
+            if ($activity->isRecurring()) {
+                $dates = $activity->occurrenceDatesBetween();
+
+                if ($dates->isEmpty()) {
+                    throw new LogicException('A recurring activity must have at least one scheduled occurrence.');
+                }
+
+                $existingStatuses = $activity->dailyStatuses()
+                    ->get()
+                    ->keyBy(fn (ActivityDayStatus $dayStatus): string => $dayStatus->activity_date->toDateString());
+                $hasDailyStatuses = $existingStatuses->isNotEmpty();
+
+                foreach ($existingStatuses as $date => $dayStatus) {
+                    if (! $dates->contains($date)) {
+                        $dayStatus->delete();
+                        $existingStatuses->forget($date);
+                    }
+                }
+
+                foreach ($dates as $date) {
+                    if ($existingStatuses->has($date)) {
+                        continue;
+                    }
+
+                    $activity->dailyStatuses()->create([
+                        'activity_date' => $date,
+                        'status' => $activity->status === 'Cancelled'
+                            ? 'Cancelled'
+                            : (! $hasDailyStatuses
+                                && $activity->status === 'Completed'
+                                && $date === $activity->starts_at->toDateString()
+                                ? 'Completed'
+                                : 'Pending'),
+                    ]);
+                }
+
+                $activity->syncOverallStatus();
+
+                return;
+            }
 
             if (! $activity->isMultiDay()) {
                 $hadDailyStatuses = $activity->dailyStatuses()->exists();

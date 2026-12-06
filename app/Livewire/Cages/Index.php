@@ -4,6 +4,7 @@ namespace App\Livewire\Cages;
 
 use App\Models\Bird;
 use App\Models\Cage;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -20,6 +21,12 @@ class Index extends Component
     #[Url(as: 'search')]
     public string $search = '';
 
+    #[Url(as: 'bird_count', except: '')]
+    public string $maxBirdCount = '';
+
+    #[Url(as: 'bird_type', except: '')]
+    public string $birdType = '';
+
     public bool $showModal = false;
 
     public ?int $editingId = null;
@@ -28,9 +35,33 @@ class Index extends Component
 
     public array $selectedBirdIds = [];
 
+    public function updatingSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingMaxBirdCount(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingBirdType(): void
+    {
+        $this->resetPage();
+    }
+
+    public function clearFilters(): void
+    {
+        $this->search = '';
+        $this->maxBirdCount = '';
+        $this->birdType = '';
+        $this->resetPage();
+    }
+
     public function openCreateModal(): void
     {
         $this->resetForm();
+        $this->name = Cage::nextNumberedName();
         $this->showModal = true;
     }
 
@@ -52,15 +83,20 @@ class Index extends Component
 
     public function saveCage(): void
     {
-        $data = $this->validate([
-            'name' => ['required', 'string', 'max:120', Rule::unique('cages', 'name')->ignore($this->editingId)],
+        $rules = [
             'selectedBirdIds' => ['array', 'max:10'],
-            'selectedBirdIds.*' => ['integer', 'distinct', 'exists:birds,id'],
-        ]);
+            'selectedBirdIds.*' => ['integer', 'distinct', Rule::exists('birds', 'id')->where('user_id', Auth::id())],
+        ];
+
+        if ($this->editingId) {
+            $rules['name'] = ['required', 'string', 'max:120', Rule::unique('cages', 'name')->where('user_id', Auth::id())->ignore($this->editingId)];
+        }
+
+        $data = $this->validate($rules);
 
         DB::transaction(function () use ($data) {
             $cage = $this->editingId ? Cage::findOrFail($this->editingId) : Cage::create([
-                'name' => $data['name'],
+                'name' => Cage::nextNumberedName(),
                 'capacity' => 10,
             ]);
             if ($this->editingId) {
@@ -92,9 +128,12 @@ class Index extends Component
             'cages' => Cage::withCount('currentBirds')
                 ->with(['currentBirds' => fn ($birds) => $birds->orderBy('name')])
                 ->when($this->search, fn ($query) => $query->where('name', 'like', "%{$this->search}%"))
+                ->when($this->maxBirdCount !== '', fn ($query) => $query->has('currentBirds', '<=', (int) $this->maxBirdCount))
+                ->when($this->birdType !== '', fn ($query) => $query->whereHas('currentBirds', fn ($birds) => $birds->where('species', $this->birdType)))
                 ->latest()
                 ->paginate(12),
             'birds' => Bird::with('currentCage')->orderBy('name')->get(),
+            'birdTypes' => Bird::query()->select('species')->distinct()->orderBy('species')->pluck('species'),
         ]);
     }
 

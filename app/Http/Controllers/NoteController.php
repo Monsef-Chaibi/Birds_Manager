@@ -6,6 +6,8 @@ use App\Models\Bird;
 use App\Models\Cage;
 use App\Models\Note;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 class NoteController extends Controller
 {
@@ -115,6 +117,6 @@ class NoteController extends Controller
 
     private function validated(Request $request): array
     {
-        return $request->validate(['title' => ['required', 'string', 'max:160'], 'description' => ['required', 'string'], 'recorded_at' => ['required', 'date'], 'category' => ['required', 'string', 'max:80'], 'bird_id' => ['nullable', 'exists:birds,id'], 'cage_id' => ['nullable', 'exists:cages,id']]);
+        return $request->validate(['title' => ['required', 'string', 'max:160'], 'description' => ['required', 'string'], 'recorded_at' => ['required', 'date'], 'category' => ['required', 'string', 'max:80'], 'bird_id' => ['nullable', Rule::exists('birds', 'id')->where('user_id', Auth::id())], 'cage_id' => ['nullable', Rule::exists('cages', 'id')->where('user_id', Auth::id())]]);
     }
 }

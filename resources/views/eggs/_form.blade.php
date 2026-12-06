@@ -1,7 +1,7 @@
 @php
     $layingDate = old('laying_date', $egg->laying_date?->format('Y-m-d') ?? today()->toDateString());
     $incubationStartDate = old('incubation_start_date', $egg->incubation_start_date?->format('Y-m-d') ?? $layingDate);
-    $selectedCageId = old('cage_id', $egg->cage_id ?? '');
+    $selectedCageId = old('cage_id', $egg->cage_id ?? ($initialCageId ?? ''));
     $selectedSpecies = old('species', $egg->species ?? '');
     $selectedFatherBirdId = old('father_bird_id', $initialFatherBirdId);
     $selectedMotherBirdId = old('mother_bird_id', $initialMotherBirdId);
@@ -42,7 +42,7 @@
                         <p x-show="filteredCages.length === 0" class="p-3 text-sm text-slate-400">{{ __('No cages found.') }}</p>
                     </div>
                     <p x-cloak x-show="selectedCage" class="mt-2 text-xs text-slate-500"
-                        x-text="selectedCage ? `${selectedCage.name} · ${selectedCage.birds.length} assigned birds` : ''"></p>
+                        x-text="selectedCage ? `${selectedCage.name} · ${selectedCage.birds.length} ${@js(__('assigned birds'))}` : ''"></p>
                     <small data-error="cage_id" class="mt-1 block text-xs text-rose-600">{{ $errors->first('cage_id') }}</small>
                 </div>
             @else
@@ -150,14 +150,14 @@
                 </div>
             @endif
 
-            <label class="block text-sm font-bold">Egg species
+            <label class="block text-sm font-bold">{{ __('Egg species') }}
                 <select required name="species" x-model="species" @change="calculate()" :disabled="!isEditing && !selectedPair" class="mt-2 w-full rounded-xl border-slate-200 bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800">
                     <option value="">{{ __('Select a configured species') }}</option>
                     <template x-if="species && !settings[species]">
                         <option :value="species" x-text="species"></option>
                     </template>
                     @foreach ($settings as $setting)
-                        <option value="{{ $setting->species }}">{{ $setting->species }} · {{ $setting->minimum_days }}–{{ $setting->maximum_days }} days</option>
+                        <option value="{{ $setting->species }}">{{ __($setting->species) }} · {{ $setting->minimum_days }}–{{ $setting->maximum_days }} {{ __('days') }}</option>
                     @endforeach
                 </select>
                 <small data-error="species" class="mt-1 block text-xs text-rose-600">{{ $errors->first('species') }}</small>
@@ -173,11 +173,11 @@
             </p>
 
             <div class="grid gap-4 sm:grid-cols-2">
-                <label class="text-sm font-bold">Laying date
+                <label class="text-sm font-bold">{{ __('Laying date') }}
                     <input required type="date" name="laying_date" x-model="layingDate" @change="changeLayingDate()" class="mt-2 w-full rounded-xl border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
                     <small data-error="laying_date" class="mt-1 block text-xs text-rose-600">{{ $errors->first('laying_date') }}</small>
                 </label>
-                <label class="text-sm font-bold">Incubation start date
+                <label class="text-sm font-bold">{{ __('Incubation start date') }}
                     <input required type="date" name="incubation_start_date" x-model="incubationStartDate" @change="startDateCustomized = true; calculate()" class="mt-2 w-full rounded-xl border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
                     <small data-error="incubation_start_date" class="mt-1 block text-xs text-rose-600">{{ $errors->first('incubation_start_date') }}</small>
                 </label>

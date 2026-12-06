@@ -9,6 +9,7 @@ use App\Models\FeedingProgram;
 use App\Models\Food;
 use App\Services\FeedingOccurrenceGenerator;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
@@ -186,12 +187,14 @@ class Index extends Component
             'startsOn' => ['required', 'date'],
             'endsOn' => ['nullable', 'date', 'after_or_equal:startsOn'],
             'selectedBirdIds' => ['array'],
-            'selectedBirdIds.*' => ['integer', 'distinct', 'exists:birds,id'],
+            'selectedBirdIds.*' => ['integer', 'distinct', Rule::exists('birds', 'id')->where('user_id', Auth::id())],
             'selectedCageIds' => ['array'],
-            'selectedCageIds.*' => ['integer', 'distinct', 'exists:cages,id'],
+            'selectedCageIds.*' => ['integer', 'distinct', Rule::exists('cages', 'id')->where('user_id', Auth::id())],
             'items' => ['required', 'array', 'min:1'],
             'items.*.food_name' => ['nullable', 'string', 'max:160'],
-            'items.*.food_id' => ['nullable', 'exists:foods,id'],
+            'items.*.food_id' => ['nullable', Rule::exists('foods', 'id')->where(fn ($query) => $query
+                ->where('is_global', true)
+                ->orWhere('user_id', Auth::id()))],
             'items.*.quantity' => ['nullable', 'string', 'max:80'],
             'items.*.instructions' => ['nullable', 'string', 'max:1000'],
         ]);
@@ -343,10 +346,16 @@ class Index extends Component
                 'required',
                 'string',
                 'max:160',
-                Rule::unique('foods', 'name')->where(fn ($query) => $query->where('category', $data['foodCategory']))->ignore($this->editingFoodId),
+                Rule::unique('foods', 'name')
+                    ->where(fn ($query) => $query
+                        ->where('category', $data['foodCategory'])
+                        ->where('user_id', Auth::id()))
+                    ->ignore($this->editingFoodId),
             ],
         ]);
-        $food = $this->editingFoodId ? Food::findOrFail($this->editingFoodId) : new Food;
+        $food = $this->editingFoodId
+            ? Food::query()->where('user_id', Auth::id())->findOrFail($this->editingFoodId)
+            : new Food;
         $food->fill([
             'name' => $data['foodName'],
             'name_ar' => $data['foodNameAr'] ?: null,
@@ -362,7 +371,7 @@ class Index extends Component
 
     public function editFood(int $foodId): void
     {
-        $food = Food::findOrFail($foodId);
+        $food = Food::query()->where('user_id', Auth::id())->findOrFail($foodId);
         $this->editingFoodId = $food->id;
         $this->foodName = $food->name;
         $this->foodNameAr = $food->name_ar ?? '';
@@ -374,7 +383,7 @@ class Index extends Component
 
     public function deleteFood(int $foodId): void
     {
-        $food = Food::findOrFail($foodId);
+        $food = Food::query()->where('user_id', Auth::id())->findOrFail($foodId);
         if ($food->items()->exists() || $food->occurrences()->exists()) {
             $food->update(['active' => false]);
             $this->dispatch('notify', message: __('Food item archived because it is used by a feeding program.'), type: 'success');

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCurrentUser;
 use Database\Factories\CageFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -11,6 +12,8 @@ use Illuminate\Support\Str;
 
 class Cage extends Model
 {
+    use BelongsToCurrentUser;
+
     /** @use HasFactory<CageFactory> */
     use HasFactory;
 
@@ -21,8 +24,22 @@ class Cage extends Model
     protected static function booted(): void
     {
         static::creating(function (Cage $cage): void {
+            if (blank($cage->name)) {
+                $cage->name = static::nextNumberedName();
+            }
+
             $cage->qr_token ??= Str::random(48);
         });
+    }
+
+    public static function nextNumberedName(): string
+    {
+        $highestNumber = static::query()
+            ->pluck('name')
+            ->map(fn (string $name): int => preg_match('/^C-(\d+)$/', $name, $matches) === 1 ? (int) $matches[1] : 0)
+            ->max() ?? 0;
+
+        return 'C-'.str_pad((string) ($highestNumber + 1), 2, '0', STR_PAD_LEFT);
     }
 
     public function birds(): BelongsToMany
