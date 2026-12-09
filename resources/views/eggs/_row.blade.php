@@ -41,11 +41,11 @@
             @elseif ($egg->status === 'Hatched')
                 <a href="{{ route('birds.create', ['egg_id' => $egg->id]) }}" class="rounded-xl bg-emerald-500 px-3 py-2 text-xs font-bold text-white">{{ __('Create Bird') }}</a>
             @endif
-            <form method="POST" action="{{ route('eggs.destroy', $egg) }}" data-swal-confirm="{{ __('Delete this egg?') }}">
-                @csrf
-                @method('DELETE')
-                <button type="submit" class="bm-compact-control rounded-xl border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-600 transition hover:bg-rose-50 dark:border-rose-400/30 dark:text-rose-300 dark:hover:bg-rose-500/10">{{ __('Delete') }}</button>
-            </form>
+            <button type="button" wire:click="deleteEgg({{ $egg->id }})"
+                data-swal-confirm="{{ __('Delete this egg?') }}"
+                class="bm-compact-control rounded-xl border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-600 transition hover:bg-rose-50 dark:border-rose-400/30 dark:text-rose-300 dark:hover:bg-rose-500/10">
+                {{ __('Delete') }}
+            </button>
         </div>
     </td>
 </tr>

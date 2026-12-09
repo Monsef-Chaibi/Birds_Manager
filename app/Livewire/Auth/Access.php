@@ -18,7 +18,7 @@ class Access extends Component
     public function mount(): void
     {
         if (Auth::check()) {
-            $this->redirectRoute('dashboard');
+            $this->redirectRoute(Auth::user()->is_admin ? 'admin.dashboard' : 'dashboard');
         }
     }
 
@@ -45,7 +45,7 @@ class Access extends Component
             $tokens->markUsed($browserToken);
             $tokens->allowRestoration();
 
-            $this->redirectRoute('dashboard');
+            $this->redirectRoute($browserToken->user->is_admin ? 'admin.dashboard' : 'dashboard');
 
             return;
         }

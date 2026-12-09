@@ -58,6 +58,12 @@ class Index extends Component
         $this->resetPage();
     }
 
+    public function deleteEgg(int $eggId): void
+    {
+        Egg::query()->findOrFail($eggId)->delete();
+        $this->resetPage();
+    }
+
     public function render(): View
     {
         $filters = Validator::make([

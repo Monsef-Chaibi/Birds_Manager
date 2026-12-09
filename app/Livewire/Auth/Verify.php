@@ -24,7 +24,7 @@ class Verify extends Component
     public function mount(): void
     {
         if (Auth::check()) {
-            $this->redirectRoute('dashboard');
+            $this->redirectRoute(Auth::user()->is_admin ? 'admin.dashboard' : 'dashboard');
 
             return;
         }
@@ -71,7 +71,7 @@ class Verify extends Component
         session()->forget('passwordless.email');
         $tokens->allowRestoration();
 
-        $this->redirectRoute('dashboard');
+        $this->redirectRoute($user->is_admin ? 'admin.dashboard' : 'dashboard');
     }
 
     public function resendCode(PasswordlessAuthenticationService $authentication): void

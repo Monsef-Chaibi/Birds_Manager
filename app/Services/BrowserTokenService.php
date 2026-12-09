@@ -51,6 +51,7 @@ class BrowserTokenService
             ->with('user')
             ->where('token_hash', $tokenHash)
             ->where('expires_at', '>', now())
+            ->whereHas('user', fn ($query) => $query->where('is_active', true))
             ->first();
     }
 

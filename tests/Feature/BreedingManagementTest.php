@@ -7,6 +7,7 @@ use App\Models\Bird;
 use App\Models\Cage;
 use App\Models\Egg;
 use App\Models\IncubationSetting;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\Feature\Concerns\AuthenticatesAsUser;
@@ -477,7 +478,7 @@ class BreedingManagementTest extends TestCase
         }
     }
 
-    public function test_egg_rows_can_delete_eggs_after_confirmation(): void
+    public function test_egg_rows_delete_eggs_with_a_livewire_request_without_page_navigation(): void
     {
         $egg = Egg::factory()->create();
 
@@ -487,15 +488,29 @@ class BreedingManagementTest extends TestCase
             ->assertSee('<thead data-egg-header', false)
             ->assertSee('<tbody data-egg-rows', false)
             ->assertSee('<tr id="egg-row-'.$egg->id.'"', false)
-            ->assertSee(route('eggs.destroy', $egg), false)
+            ->assertSee('wire:click="deleteEgg('.$egg->id.')"', false)
             ->assertSee('data-swal-confirm="Delete this egg?"', false)
-            ->assertSee('name="_method" value="DELETE"', false);
+            ->assertDontSee('method="POST" action="'.route('eggs.destroy', $egg).'"', false);
 
-        $this->delete(route('eggs.destroy', $egg))
-            ->assertRedirect(route('eggs.index'))
-            ->assertSessionHas('success', __('Egg removed.'));
+        Livewire::test(EggsIndex::class)
+            ->call('deleteEgg', $egg->id)
+            ->assertDontSee($egg->egg_number)
+            ->assertSee(__('No eggs registered yet'));
 
         $this->assertDatabaseMissing('eggs', ['id' => $egg->id]);
+    }
+
+    public function test_egg_deletion_cannot_remove_another_users_egg(): void
+    {
+        $egg = Egg::factory()->create();
+        $otherUser = User::factory()->create();
+
+        Livewire::actingAs($otherUser)
+            ->test(EggsIndex::class)
+            ->call('deleteEgg', $egg->id)
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('eggs', ['id' => $egg->id]);
     }
 
     public function test_egg_deletion_returns_json_for_json_requests(): void

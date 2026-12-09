@@ -67,6 +67,27 @@ class PasswordlessAuthenticationTest extends TestCase
         $this->assertModelExists(BrowserToken::query()->where('token_hash', hash('sha256', $token))->firstOrFail());
     }
 
+    public function test_trusted_browser_redirects_administrators_to_the_admin_dashboard(): void
+    {
+        Mail::fake();
+        $user = User::factory()->create([
+            'email' => 'admin@example.com',
+            'is_admin' => true,
+        ]);
+        $tokens = app(BrowserTokenService::class);
+        $token = $tokens->issue($user, 'Chrome on macOS');
+
+        Livewire::withCookies([
+            $tokens->cookieName() => $token,
+        ])->test(Access::class)
+            ->set('email', $user->email)
+            ->call('sendCode')
+            ->assertRedirect(route('admin.dashboard'));
+
+        $this->assertAuthenticatedAs($user);
+        Mail::assertSent(EmailVerificationCode::class, 0);
+    }
+
     public function test_logout_suppression_allows_explicit_trusted_login_without_otp(): void
     {
         Mail::fake();
@@ -255,6 +276,24 @@ class PasswordlessAuthenticationTest extends TestCase
         $this->assertSame(64, strlen($token->token_hash));
         $this->assertSame(now()->addDays(365)->timestamp, $token->expires_at->timestamp);
         $this->assertDatabaseMissing('email_otps', ['email' => 'new-keeper@example.com']);
+    }
+
+    public function test_correct_code_redirects_administrators_to_the_admin_dashboard(): void
+    {
+        Mail::fake();
+        $user = User::factory()->create([
+            'email' => 'admin@example.com',
+            'is_admin' => true,
+        ]);
+        $code = $this->issueCode($user->email);
+        session(['passwordless.email' => $user->email]);
+
+        Livewire::test(Verify::class)
+            ->set('code', $code)
+            ->call('verifyCode')
+            ->assertRedirect(route('admin.dashboard'));
+
+        $this->assertAuthenticatedAs($user);
     }
 
     public function test_correct_code_authenticates_the_existing_normalized_account(): void

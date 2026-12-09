@@ -111,6 +111,13 @@ class PasswordlessAuthenticationService
 
             $user = User::query()->whereRaw('LOWER(email) = ?', [$email])->first();
 
+            if ($user !== null && ! $user->is_active) {
+                $otp->delete();
+                $failure = __('This account is currently disabled.');
+
+                return null;
+            }
+
             if ($user === null) {
                 $user = new User;
                 $user->forceFill([

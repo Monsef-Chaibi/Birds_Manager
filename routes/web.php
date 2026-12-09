@@ -11,6 +11,15 @@ use App\Http\Controllers\LogoutController;
 use App\Http\Controllers\NoteController;
 use App\Http\Controllers\QrCodeController;
 use App\Livewire\Activities\Index as ActivitiesIndex;
+use App\Livewire\Admin\ActivityLogs as AdminActivityLogs;
+use App\Livewire\Admin\BirdDetails as AdminBirdDetails;
+use App\Livewire\Admin\Birds as AdminBirds;
+use App\Livewire\Admin\Breeding as AdminBreeding;
+use App\Livewire\Admin\Cages as AdminCages;
+use App\Livewire\Admin\Dashboard as AdminDashboard;
+use App\Livewire\Admin\SystemInformation as AdminSystemInformation;
+use App\Livewire\Admin\UserDetails as AdminUserDetails;
+use App\Livewire\Admin\Users as AdminUsers;
 use App\Livewire\Auth\Access;
 use App\Livewire\Auth\Verify;
 use App\Livewire\Birds\Index as BirdsIndex;
@@ -20,7 +29,11 @@ use App\Livewire\Notes\Index as NotesIndex;
 use App\Livewire\Settings\Index as SettingsIndex;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', fn () => redirect()->route('dashboard'))->name('home');
+Route::get('/', function () {
+    $dashboard = auth()->user()?->is_admin ? 'admin.dashboard' : 'dashboard';
+
+    return redirect()->route($dashboard);
+})->name('home');
 Route::get('/access', Access::class)->name('access');
 Route::get('/verify', Verify::class)->name('verify');
 
@@ -70,3 +83,18 @@ Route::middleware('browser.auth')->group(function (): void {
     Route::get('qr-labels.pdf', [QrCodeController::class, 'pdf'])->name('qr.pdf');
     Route::post('qr/{type}/{id}/regenerate', [QrCodeController::class, 'regenerate'])->name('qr.regenerate');
 });
+
+Route::middleware(['browser.auth', 'can:access-admin'])
+    ->prefix('admin')
+    ->name('admin.')
+    ->group(function (): void {
+        Route::get('/', AdminDashboard::class)->name('dashboard');
+        Route::get('/users', AdminUsers::class)->name('users.index');
+        Route::get('/users/{user}', AdminUserDetails::class)->whereNumber('user')->name('users.show');
+        Route::get('/birds', AdminBirds::class)->name('birds.index');
+        Route::get('/birds/{bird}', AdminBirdDetails::class)->whereNumber('bird')->name('birds.show');
+        Route::get('/cages', AdminCages::class)->name('cages.index');
+        Route::get('/breeding', AdminBreeding::class)->name('breeding.index');
+        Route::get('/activity', AdminActivityLogs::class)->name('activity.index');
+        Route::get('/system', AdminSystemInformation::class)->name('system.index');
+    });

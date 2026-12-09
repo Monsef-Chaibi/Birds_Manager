@@ -1,6 +1,18 @@
 import Swal from 'sweetalert2';
 import 'sweetalert2/dist/sweetalert2.min.css';
 
+window.addEventListener('admin-toast', (event) => {
+    Swal.fire({
+        toast: true,
+        position: document.documentElement.dir === 'rtl' ? 'top-start' : 'top-end',
+        icon: event.detail.type,
+        title: event.detail.message,
+        showConfirmButton: false,
+        timer: 3200,
+        timerProgressBar: true,
+    });
+});
+
 const pendingClicks = new WeakSet();
 const approvedClicks = new WeakSet();
 const pendingForms = new WeakSet();
